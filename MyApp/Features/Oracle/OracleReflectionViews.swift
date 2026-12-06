@@ -126,13 +126,6 @@ struct ReflectionRewardSheet: View {
                             .padding(20).frame(width: 280).presentationCompactAdaptation(.popover)
                             .accessibilityIdentifier("reflection.multiplier.reason")
                     }
-                if award.streakAdvanced == true, let count = award.streakCount, count > 0 {
-                    Text("·").foregroundStyle(.tertiary)
-                    Label("\(count)", systemImage: "flame.fill")
-                        .font(.system(size: 13, weight: .medium)).foregroundStyle(DiscoveryStyle.forest)
-                        .accessibilityLabel("\(count)-day streak")
-                        .accessibilityIdentifier("reflection.streak")
-                }
             }.font(.system(size: 13))
             Button("Done") { dismiss() }.buttonStyle(DiscoveryNeutralButton()).padding(.horizontal, 28)
         }.padding(.top, 28).padding(.bottom, 26).background(JournalStyle.background)

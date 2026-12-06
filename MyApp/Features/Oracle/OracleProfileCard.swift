@@ -17,20 +17,20 @@ struct OracleProfileCard: View {
                 identity
                 contacts
                 actions
-            }.padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 255)
+            }.padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 285)
                 .background(.white, in: RoundedRectangle(cornerRadius: 28))
                 .modifier(DiscoveryFlipFace(angle: showingStatistics ? 180 : 0)).accessibilityHidden(showingStatistics)
                 .allowsHitTesting(!showingStatistics)
             VStack(spacing: 22) {
                 statistic("Total recordings", value: String(recordings.count), identifier: "count")
                 statistic("Minutes recorded", value: (recordedSeconds / 60).formatted(.number.precision(.fractionLength(0...1))), identifier: "minutes")
-                statistic(isMe ? "Reflection streak" : "Recording streak", value: String(isMe ? store.reflections.streak(for: person.id).count : ProfileRecordingStatistics.streak(for: recordings, now: store.displayDate)), identifier: "streak")
+                statistic("Reflection streak", value: String(store.reflections.streak(for: person.id).count), identifier: "streak")
             }.padding(.horizontal, 24)
-                .padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 255)
+                .padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 285)
                 .background(.white, in: RoundedRectangle(cornerRadius: 28))
                 .modifier(DiscoveryFlipFace(angle: showingStatistics ? 180 : 0, back: true)).accessibilityHidden(!showingStatistics)
                 .allowsHitTesting(showingStatistics)
-        }.frame(maxWidth: .infinity, minHeight: 255)
+        }.frame(maxWidth: .infinity, minHeight: 285)
             .contentShape(RoundedRectangle(cornerRadius: 28))
             .shadow(color: .black.opacity(0.09), radius: 16, x: 0, y: 7)
             .padding(.horizontal, inset)
@@ -51,7 +51,7 @@ struct OracleProfileCard: View {
         withAnimation(reduceMotion ? nil : .spring(response: 0.78, dampingFraction: 0.78)) { showingStatistics.toggle() }
     }
     private var identity: some View {
-        HStack(alignment: .center, spacing: 18) {
+        HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(person.username).font(JournalStyle.heading(43)).tracking(-1.3).foregroundStyle(.black)
                     .lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
@@ -59,7 +59,10 @@ struct OracleProfileCard: View {
                 Text(person.name).font(.system(size: 14)).foregroundStyle(.gray)
             }
             Spacer(minLength: 0)
-            ProfilePhotoAvatar(person: person, size: 64)
+            VStack(spacing: 8) {
+                ProfilePhotoAvatar(person: person, size: 64)
+                ProfileStreakBadge(personID: person.id)
+            }
         }.padding(.horizontal, 20)
     }
     private var contacts: some View {

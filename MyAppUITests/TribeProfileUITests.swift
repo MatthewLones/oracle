@@ -162,11 +162,11 @@ final class OracleProfileUITests: XCTestCase {
     }
 
 
-    func testAnswerRewardShowsMultiplierAndStreakBelowTheNotch() {
+    func testAnswerRewardKeepsStreakOnTheProfileCardOnly() {
         let app = launch()
-        let badge = app.descendants(matching: .any)["reflection.streak.badge"].firstMatch
-        XCTAssertTrue(badge.waitForExistence(timeout: 5))
-        XCTAssertEqual(badge.frame.midX, app.frame.midX, accuracy: 2)
+        XCTAssertTrue(app.buttons["oracle.record"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["reflection.streak.badge"].exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.streak.")).firstMatch.exists)
         app.buttons["home.questions"].tap(); app.buttons["questions.card.small-moment"].tap()
         app.buttons["oracle.selected-question"].tap()
         let field = app.textViews["reflection.text"]
@@ -175,17 +175,41 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["reflection.reward"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["1.2×"].exists)
         XCTAssertTrue(app.staticTexts["+48"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["reflection.streak"].firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["reflection.streak"].firstMatch.exists)
         XCTAssertFalse(app.staticTexts["Gaining levels"].exists)
         app.buttons["reflection.multiplier.info"].tap()
         XCTAssertTrue(app.staticTexts["reflection.multiplier.reason"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["reflection.multiplier.reason"].label.contains("demo bonus"))
         capture(app, "Oracle Multiplier Explanation")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
-        capture(app, "Oracle Multiplier And Streak Reward")
+        capture(app, "Oracle Reward Without Streak")
         app.buttons["Done"].tap()
-        XCTAssertTrue((badge.value as? String)?.hasPrefix("1 day") == true)
-        capture(app, "Oracle Tiny Streak Badge")
+        XCTAssertFalse(app.descendants(matching: .any)["reflection.streak.badge"].exists)
+        capture(app, "Oracle Home Without Streak")
+        app.buttons["tab.profile"].tap()
+        let badge = app.descendants(matching: .any)["profile.streak.matt"].firstMatch
+        XCTAssertTrue(badge.waitForExistence(timeout: 5))
+        XCTAssertEqual(badge.value as? String, "1 day")
+        let avatar = app.buttons["profile.avatar.matt"]
+        XCTAssertGreaterThan(badge.frame.minY, avatar.frame.maxY)
+        XCTAssertEqual(badge.frame.midX, avatar.frame.midX, accuracy: 2)
+        capture(app, "Oracle Matt Identity Streak")
+    }
+    func testFriendStreakAppearsOnlyAfterOpeningTheirProfileCard() {
+        let app = launch()
+        app.buttons["tab.friends"].tap(); dismissNotice(app)
+        app.buttons["discovery.mode.friends"].tap()
+        let badges = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.streak."))
+        XCTAssertFalse(badges.firstMatch.exists)
+        let friend = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "friends.person.")).firstMatch
+        XCTAssertTrue(friend.waitForExistence(timeout: 5))
+        let id = String(friend.identifier.dropFirst("friends.person.".count))
+        friend.tap()
+        let badge = app.descendants(matching: .any)["profile.streak.\(id)"].firstMatch
+        XCTAssertTrue(badge.waitForExistence(timeout: 5))
+        XCTAssertEqual(badge.value as? String, "0 days")
+        XCTAssertGreaterThan(badge.frame.minY, app.buttons["profile.avatar.\(id)"].frame.maxY)
+        capture(app, "Oracle Public Identity Streak")
     }
     func testQueuedQuestionStaysAboveTheVideoPreview() {
         let app = launch()

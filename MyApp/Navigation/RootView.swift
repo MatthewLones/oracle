@@ -77,7 +77,6 @@ private struct AccountRootView: View {
             }
         }
         .background(JournalStyle.background)
-        .safeAreaInset(edge: .top, spacing: 0) { ReflectionStreakBadge() }
         .overlay { OracleEdgeVignette(focused: store.oracleFocused) }
         .overlayPreferenceValue(RecordingSaveAnchors.self) { anchors in
             GeometryReader { geometry in

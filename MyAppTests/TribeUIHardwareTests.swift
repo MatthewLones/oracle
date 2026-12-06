@@ -69,6 +69,22 @@ import XCTest
         (view as? T).map { [$0] } ?? view.subviews.flatMap { subviews(type, in: $0) }
     }
 
+    func testPublicStreaksRenderUnderOpenedProfileAvatars() async throws {
+        let store = isolatedStore()
+        _ = try XCTUnwrap(store.reflections.complete(ownerID: store.me.id, questionID: "small-moment", answerID: "isolated-streak", text: "A quiet walk helped me reflect."))
+        let friend = try XCTUnwrap(store.state.seed.people.first { $0.id != store.me.id })
+        XCTAssertEqual(store.reflections.streak(for: store.me.id).count, 1)
+        XCTAssertEqual(store.reflections.streak(for: friend.id).count, 0)
+        let ownCard = OracleProfileCard(person: store.me, onQuestions: {}).environment(store)
+        let measured = UIHostingController(rootView: ownCard).sizeThatFits(in: CGSize(width: UIScreen.main.bounds.width, height: 600))
+        XCTAssertGreaterThanOrEqual(measured.height, 285)
+        XCTAssertLessThan(measured.height, 310, "The identity badge must stay within a compact card.")
+        try await render(VStack(spacing: 28) {
+            ownCard
+            OracleProfileCard(person: friend)
+        }.environment(store).frame(maxHeight: .infinity, alignment: .top).padding(.top, 24).background(Color.white), name: "Phone Public Profile Streaks") { _ in }
+    }
+
     func testDiscoveryQueuesAndContentHeightCardsRenderAndScroll() async throws {
         let model = DiscoveryModel(demoMode: true)
         try await render(DiscoverHome(model: model, pilePresentation: DiscoveryPilePresentation(), open: { _ in })
