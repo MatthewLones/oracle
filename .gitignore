@@ -29,6 +29,7 @@ __pycache__/
 *.[mM]4[aA]
 *.[mM][pP]3
 *.[wW][aA][vV]
+!/MyApp/Resources/Media/JournalDemo/*.m4a
 *.[zZ][iI][pP]
 /*.[jJ][pP][gG]
 /*.[jJ][pP][eE][gG]

@@ -22,6 +22,12 @@ struct ProfileView: View {
                                       onSettings: { settings = true }).padding(.top, 18)
                     knowledge
                     if isMe { integrationRow }
+                    if isMe {
+                        ForEach(store.journal.days(ownerID: personID, validPostIDs: Set(recordings.map(\.id)), today: store.displayDate)) { day in
+                            DailyJournalDayView(personID: personID, day: day)
+                        }
+                    }
+                    Text("Recordings").font(JournalStyle.heading(26)).tracking(-0.5).padding(.horizontal, 24)
                     ForEach(store.recordingDays(for: personID)) { day in
                         dayRow(day, tileWidth: max(72, (geometry.size.width - 40) / 4.15))
                     }

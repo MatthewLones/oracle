@@ -117,8 +117,8 @@ extension AppStore {
               MediaLibrary.shared.url(for: filename) != nil, duration.isFinite, duration > 0 else { return false }
         if let existing = state.seed.photos.first(where: { $0.id == id }) {
             let matches = existing.ownerID == manifest.ownerID && existing.filename == filename
-            if matches, let questionID = manifest.questionID {
-                reflections.complete(ownerID: manifest.ownerID, questionID: questionID, answerID: id, duration: duration)
+            if matches {
+                reflections.complete(ownerID: manifest.ownerID, questionID: manifest.questionID, answerID: id, duration: duration)
             }
             return matches
         }
@@ -131,8 +131,10 @@ extension AppStore {
                                                questionID: manifest.questionID, questionText: manifest.questionText,
                                                includeInBook: false, bookRecipientIDs: [], discoveryEligible: false)
         let saved = commitState(candidate)
-        if saved, let questionID = manifest.questionID {
-            reflections.complete(ownerID: manifest.ownerID, questionID: questionID, answerID: id, duration: duration)
+        if saved {
+            let award = reflections.complete(ownerID: manifest.ownerID, questionID: manifest.questionID, answerID: id, duration: duration)
+            if manifest.ownerID == me.id { recordingSaveEvent = RecordingSaveEvent(postID: id, kind: .audio, points: award?.points ?? 0) }
+            if let photo = state.seed.photos.first(where: { $0.id == id }) { journal.enqueue(photo, store: self) }
         }
         return saved
     }

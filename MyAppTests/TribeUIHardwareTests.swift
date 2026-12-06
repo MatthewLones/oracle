@@ -306,4 +306,34 @@ import XCTest
         XCTAssertFalse(store.isCapturingMedia)
     }
 
+    func testDailyJournalProcessesCapturedAudioWithTimedSourcesOnPhone() async throws {
+        let store = isolatedStore()
+        let originalIDs = Set(store.state.seed.photos.map(\.id))
+        let recorder = OracleMemoRecorder()
+        defer {
+            recorder.finish()
+            for post in store.state.seed.photos where !originalIDs.contains(post.id) {
+                if let url = MediaLibrary.shared.url(for: post.filename) { try? FileManager.default.removeItem(at: url) }
+            }
+        }
+        recorder.toggle(store: store, question: nil)
+        for _ in 0..<50 where !recorder.audio.isRecording { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(recorder.audio.isRecording)
+        try await Task.sleep(for: .milliseconds(1500))
+        recorder.finish()
+        let post = try XCTUnwrap(store.state.seed.photos.first { !originalIDs.contains($0.id) })
+        let host = try XCTUnwrap(OracleBackendEndpoint.current().health.host)
+        let endpoint = OracleBackendEndpoint(health: URL(string: "http://\(host):8788/health")!, socket: URL(string: "ws://\(host):8788/live")!, token: "oracle-hardware-test-only-no-real-credentials")
+        await store.journal.processPending(store: store, endpoint: endpoint)
+        let entry = try XCTUnwrap(store.journal.recordings[post.id])
+        XCTAssertEqual(entry.status, .ready, entry.error ?? "Journal must finish.")
+        XCTAssertEqual(entry.bullets.first?.reference.postID, post.id)
+        XCTAssertEqual(entry.bullets.first?.reference.seconds ?? -1, 0.3, accuracy: 0.05)
+        XCTAssertEqual(store.reflections.snapshot(for: store.me.id).awards.first?.points, 25)
+        XCTAssertNotNil(MediaLibrary.shared.url(for: post.filename))
+        try await render(NavigationStack { ProfileView(personID: store.me.id) }.environment(store), name: "Oracle phone daily journal") { view in
+            XCTAssertFalse(subviews(UIScrollView.self, in: view).isEmpty)
+        }
+    }
+
 }

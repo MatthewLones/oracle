@@ -10,11 +10,12 @@ struct SourceRecordingView: View {
     @State private var audioLease: UUID?
     @State private var visible = false
     @State private var error: String?
+    @State private var reachedSeconds: Double?
 
     var body: some View {
         NavigationStack {
             Group {
-                if let photo = store.photo(reference.postID), store.canView(photo) {
+                if let photo = store.journalSource(reference), store.canView(photo) {
                     VStack(spacing: 16) {
                         if photo.kind == .photo {
                             if MediaLibrary.shared.image(for: photo.filename) != nil { MediaThumbnail(photo: photo).scaledToFit() }
@@ -35,15 +36,17 @@ struct SourceRecordingView: View {
                     ContentUnavailableView("Source unavailable", systemImage: "lock", description: Text("This recording is missing or isn't shared with you."))
                 }
             }
-            .navigationTitle("Original source").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(reference.postID.hasPrefix("journal-demo-") ? "Demo recording" : "Original source").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
             .background(JournalStyle.background)
         }
         .onAppear { visible = true }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("source.recording")
+        .accessibilityValue(reachedSeconds.map { "Starting at \(RecordingDuration.label($0))" } ?? "Opening")
         .task(id: reference) {
             player?.pause(); player = nil; releaseAudio()
-            error = nil
-            guard let photo = store.photo(reference.postID), store.canView(photo), photo.kind != .photo else { return }
+            error = nil; reachedSeconds = nil
+            guard let photo = store.journalSource(reference), store.canView(photo), photo.kind != .photo else { return }
             guard let url = MediaLibrary.shared.url(for: photo.filename) else {
                 error = "The recording file is no longer available on this device."
                 return
@@ -71,6 +74,7 @@ struct SourceRecordingView: View {
             let reached = await opened.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
             guard !Task.isCancelled, visible, player === opened else { return }
             if reached {
+                reachedSeconds = target
                 if scenePhase == .active, await acquireAudio() { opened.play() }
             } else { error = "Use the playback controls to choose a moment." }
         }

@@ -2,9 +2,19 @@
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
 export const token = 'oracle-hardware-test-only-no-real-credentials';
-const server = http.createServer((request, response) => {
+const server = http.createServer(async (request, response) => {
   if (request.url === '/health' && request.headers.authorization === `Bearer ${token}`) {
     response.writeHead(200, { 'Content-Type': 'application/json' }); response.end('{"ready":true}');
+  } else if (request.method === 'POST' && request.headers.authorization === `Bearer ${token}` && request.url.startsWith('/journal/')) {
+    const chunks = [];
+    for await (const bytes of request) chunks.push(bytes);
+    let result;
+    if (request.url === '/journal/transcribe') result = { segments: [{ id: 'phone-journal', start: 0.3, end: 1.1, text: 'I felt clearer after a short walk.' }] };
+    else {
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      result = { bullets: [{ text: 'Felt clearer after a short walk.', segmentIDs: [body.segments[0].id] }] };
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); response.end(JSON.stringify(result));
   } else { response.writeHead(403); response.end(); }
 });
 const sockets = new WebSocketServer({ server, path: '/live', maxPayload: 196608 });

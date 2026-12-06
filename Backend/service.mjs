@@ -13,7 +13,7 @@ export function readConfiguration(file, environment = process.env) {
       if (match) local[match[1]] = match[2].trim();
     }
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  return { ...local, ...Object.fromEntries(Object.entries(environment).filter(([key, value]) => key.startsWith('ORACLE_') || (key === 'OPENAI_API_KEY' && value))) };
+  return { ...local, ...Object.fromEntries(Object.entries(environment).filter(([key, value]) => key.startsWith('ORACLE_') || (['OPENAI_API_KEY', 'OPENROUTER_API_KEY'].includes(key) && value))) };
 }
 
 export function isAuthorized(header, token) {

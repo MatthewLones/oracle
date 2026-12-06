@@ -23,52 +23,26 @@ struct OracleQuestionList: View {
     var onSelect: (ReflectionQuestion) -> Void
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var category: QuestionCategory?
     private var answered: Set<String> {
         QuestionMasterLibrary.answeredIDs(ownerID: store.me.id, photos: store.state.seed.photos, contexts: store.state.tribe.posts)
             .union(store.reflections.snapshot(for: store.me.id).answeredIDs)
     }
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 9) {
-                            filter("All", category: nil)
-                            ForEach(QuestionCategory.allCases) { filter($0.rawValue, category: $0) }
-                        }.padding(.horizontal, 20)
-                    }.scrollIndicators(.hidden)
-                    LazyVStack(spacing: 10) {
-                        ForEach(QuestionMasterLibrary.available(answeredIDs: answered, category: category)) { question in
-                            Button {
-                                OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
-                                onSelect(question); dismiss()
-                            } label: {
-                                HStack(spacing: 15) {
-                                    Image(systemName: question.category.symbol).font(.system(size: 21)).frame(width: 30)
-                                        .foregroundStyle(DiscoveryStyle.forest)
-                                    Text(question.text).font(JournalStyle.heading(24)).tracking(-0.4)
-                                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                                    Image(systemName: "arrow.up.right").font(.system(size: 14)).foregroundStyle(.secondary)
-                                }.padding(20).background(JournalStyle.surface.opacity(0.65), in: RoundedRectangle(cornerRadius: 24))
-                            }.buttonStyle(.plain).accessibilityIdentifier("questions.card.\(question.id)")
-                        }
-                        if QuestionMasterLibrary.available(answeredIDs: answered, category: category).isEmpty {
-                            Image(systemName: "checkmark.circle").font(.system(size: 36, weight: .light)).padding(30)
-                        }
-                    }.padding(.horizontal, 20)
-                }.padding(.vertical, 15)
-            }.navigationTitle("Questions").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.accessibilityIdentifier("questions.close") } }
-                .background(JournalStyle.background)
-        }.accessibilityIdentifier("questions.drawer")
-    }
-    private func filter(_ title: String, category value: QuestionCategory?) -> some View {
-        Button { category = value } label: {
-            Text(title).font(.system(size: 13, weight: .medium)).padding(.horizontal, 16).padding(.vertical, 10)
-                .background(category == value ? Color.primary : JournalStyle.field, in: Capsule())
-                .foregroundStyle(category == value ? JournalStyle.background : Color.primary)
-        }.buttonStyle(.plain).accessibilityIdentifier("questions.category.\(title)")
+        ScrollView {
+            LazyVStack(spacing: 10) {
+                ForEach(QuestionMasterLibrary.available(answeredIDs: answered)) { question in
+                    Button {
+                        OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
+                        onSelect(question); dismiss()
+                    } label: {
+                        Text(question.text).font(JournalStyle.heading(25)).tracking(-0.4)
+                            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(22).background(JournalStyle.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 24))
+                    }.buttonStyle(.plain).accessibilityIdentifier("questions.card.\(question.id)")
+                }
+            }.padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 24)
+        }.scrollIndicators(.hidden).background(JournalStyle.background)
+            .accessibilityIdentifier("questions.drawer")
     }
 }
 

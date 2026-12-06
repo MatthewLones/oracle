@@ -40,7 +40,9 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(video.frame.width, 55)
         XCTAssertGreaterThanOrEqual(call.frame.width, 55)
         XCTAssertLessThan(video.frame.midY, orb.frame.midY)
-        XCTAssertGreaterThan(call.frame.midY, orb.frame.midY)
+        XCTAssertLessThan(call.frame.midY, orb.frame.midY)
+        XCTAssertLessThan(call.frame.midX, orb.frame.midX)
+        XCTAssertGreaterThan(video.frame.midX, orb.frame.midX)
         let tabs = ["home", "friends", "messages", "profile"].map { app.buttons["tab.\($0)"] }
         for index in 1..<tabs.count { XCTAssertLessThan(tabs[index - 1].frame.midX, tabs[index].frame.midX) }
         capture(app, "Oracle Recorder Home")
@@ -50,6 +52,33 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertFalse(app.buttons["capture-mode.record"].exists)
         capture(app, "Oracle Camera Drawer")
         app.buttons["close-capture"].tap()
+    }
+    func testOrdinaryRecordingGetsSavedAcknowledgementAndPoints() {
+        let app = launch(["--capture-fixture-audio"])
+        let orb = app.buttons["oracle.record"]
+        orb.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Recording"), evaluatedWith: orb)
+        waitForExpectations(timeout: 5)
+        capture(app, "Oracle Recording Focus")
+        orb.tap()
+        XCTAssertTrue(app.staticTexts["Saved to profile"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["+25"].exists)
+        capture(app, "Oracle Saved Recording Boost")
+    }
+    func testDailyJournalCitationsOpenTheSourceAtTheCitedTime() {
+        let app = launch()
+        app.buttons["tab.profile"].tap()
+        let bullet = app.buttons["journal.bullet.journal-demo-0-1"]
+        scrollTo(bullet, in: app)
+        let timestamp = bullet.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]{2}:[0-9]{2}")).firstMatch.label
+        capture(app, "Oracle Daily Journal")
+        bullet.tap()
+        let source = app.descendants(matching: .any)["source.recording"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        expectation(for: NSPredicate(format: "value == %@", "Starting at \(timestamp)"), evaluatedWith: source)
+        waitForExpectations(timeout: 8)
+        XCTAssertTrue(app.staticTexts["Demo recording"].exists)
+        capture(app, "Oracle Journal Source Moment")
     }
     func testQuestionSelectionTextAnswerRewardAndFollowup() {
         let app = launch()

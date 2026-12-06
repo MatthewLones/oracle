@@ -33,6 +33,7 @@ private struct AccountRootView: View {
     @State private var linkedPerson: Person?
     @State private var conversationPerson: Person?
     @State private var keyboardVisible = false
+    @State private var saveCelebration: RecordingSaveEvent?
 
     init(accountID: String, selected: Binding<AppTab>) {
         self.accountID = accountID
@@ -76,6 +77,24 @@ private struct AccountRootView: View {
             }
         }
         .background(JournalStyle.background)
+        .overlayPreferenceValue(RecordingSaveAnchors.self) { anchors in
+            GeometryReader { geometry in
+                if let event = saveCelebration {
+                    let start = anchors[.orb].map { geometry[$0] }
+                    let end = anchors[.profile].map { geometry[$0] }
+                    RecordingSavedCelebration(event: event,
+                        origin: CGPoint(x: start?.midX ?? geometry.size.width / 2, y: start?.midY ?? geometry.size.height * 0.42),
+                        destination: CGPoint(x: end?.midX ?? geometry.size.width * 0.875, y: end?.midY ?? geometry.size.height - 28)) {
+                            if saveCelebration?.id == event.id { saveCelebration = nil }
+                        }.id(event.id)
+                }
+            }.allowsHitTesting(false)
+        }
+        .onChange(of: store.recordingSaveEvent?.id) { _, _ in saveCelebration = store.recordingSaveEvent }
+        .task(id: store.me.id) {
+            store.seedMoreDemoMessages()
+            await store.journal.processPending(store: store)
+        }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             while !Task.isCancelled {
@@ -149,9 +168,12 @@ private struct AppTabBar: View {
                 }.buttonStyle(.plain).accessibilityLabel(tab.rawValue)
                     .accessibilityIdentifier(tab == .home ? "tab.home" : tab == .friends ? "tab.friends" : "tab.\(tab.rawValue.lowercased())")
                     .accessibilityAddTraits(selection == tab ? .isSelected : [])
+                    .anchorPreference(key: RecordingSaveAnchors.self, value: .bounds) { tab == .profile ? [.profile: $0] : [:] }
             }
         }
             .background(JournalStyle.background.ignoresSafeArea(edges: .bottom))
+            .overlay { Color.black.opacity(store.oracleFocused ? 0.7 : 0).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
+            .animation(.easeInOut(duration: 0.32), value: store.oracleFocused)
     }
 
     @ViewBuilder private func tabIcon(_ tab: AppTab) -> some View {

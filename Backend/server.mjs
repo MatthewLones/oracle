@@ -4,6 +4,7 @@ import OpenAI from 'openai';
 import { LiveWS } from 'openai/resources/live/ws';
 import { WebSocketServer, WebSocket } from 'ws';
 import { readConfiguration, isAuthorized, makeSession, isAudioAppend } from './service.mjs';
+import { journalHandler } from './journal.mjs';
 
 const envFile = process.env.ORACLE_ENV_FILE || fileURLToPath(new URL('.env.local', import.meta.url));
 const initial = readConfiguration(envFile);
@@ -16,13 +17,15 @@ const token = initial.ORACLE_DEVICE_TOKEN;
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 196608, perMessageDeflate: false });
 let activeCalls = 0;
 
-const server = http.createServer((request, response) => {
+const handleJournal = journalHandler({ configuration: () => readConfiguration(envFile), authorize: header => isAuthorized(header, token) });
+const server = http.createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   if (request.method === 'GET' && request.url === '/health' && isAuthorized(request.headers.authorization, token)) {
     response.writeHead(200, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify({ ready: Boolean(readConfiguration(envFile).OPENAI_API_KEY), model: 'gpt-live-1.1' }));
     return;
   }
+  if (await handleJournal(request, response)) return;
   response.writeHead(404); response.end();
 });
 server.on('upgrade', (request, socket, head) => {

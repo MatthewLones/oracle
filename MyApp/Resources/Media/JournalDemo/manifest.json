@@ -1,0 +1,62 @@
+[
+  {
+    "id": "journal-demo-0",
+    "offset": 0,
+    "filename": "JournalDemo/day-0.m4a",
+    "duration": 23.809333333333335,
+    "bullets": [
+      {
+        "text": "A quiet walk without headphones helped clear a scattered mind.",
+        "seconds": 0.0
+      },
+      {
+        "text": "Wanted to reconnect with Liam and make a simple weekend plan.",
+        "seconds": 7.561333333333334
+      },
+      {
+        "text": "Set an intention for focused work on Oracle and an evening away from the phone.",
+        "seconds": 15.554666666666666
+      }
+    ]
+  },
+  {
+    "id": "journal-demo-1",
+    "offset": -1,
+    "filename": "JournalDemo/day-1.m4a",
+    "duration": 23.078666666666667,
+    "bullets": [
+      {
+        "text": "Finishing postponed tasks brought a sense of relief.",
+        "seconds": 0.0
+      },
+      {
+        "text": "An ordinary family call became the best part of the afternoon.",
+        "seconds": 7.332
+      },
+      {
+        "text": "Noticed tiredness leading to more phone use and planned a quieter evening cooking.",
+        "seconds": 15.618666666666666
+      }
+    ]
+  },
+  {
+    "id": "journal-demo-2",
+    "offset": -2,
+    "filename": "JournalDemo/day-2.m4a",
+    "duration": 25.297333333333334,
+    "bullets": [
+      {
+        "text": "Focusing on one task made an overwhelming morning feel manageable.",
+        "seconds": 0.0
+      },
+      {
+        "text": "A coffee conversation sparked interest in making things with friends.",
+        "seconds": 7.982666666666667
+      },
+      {
+        "text": "Felt grateful for time outside and wanted to make it a regular part of the day.",
+        "seconds": 17.330666666666666
+      }
+    ]
+  }
+]

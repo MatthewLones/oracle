@@ -26,7 +26,7 @@ struct ReflectionTier: Identifiable {
 struct ReflectionAward: Codable, Identifiable, Equatable {
     let id: String
     let ownerID: String
-    let questionID: String
+    let questionID: String?
     let points: Int
     let previousTotal: Int
     let date: Date
@@ -46,7 +46,7 @@ struct ReflectionSnapshot: Codable {
     var awards: [ReflectionAward] = []
     var textAnswers: [ReflectionTextAnswer] = []
     var points: Int { awards.reduce(0) { $0 + $1.points } }
-    var answeredIDs: Set<String> { Set(awards.map(\.questionID)) }
+    var answeredIDs: Set<String> { Set(awards.compactMap(\.questionID)) }
 }
 
 /// Local demo progress. The backend will replace the point heuristic with answer evaluation.
@@ -76,17 +76,18 @@ final class ReflectionJournal {
     #endif
 
     @discardableResult
-    func complete(ownerID: String, questionID: String, answerID: String, text: String? = nil, duration: Double = 0) -> ReflectionAward? {
+    func complete(ownerID: String, questionID: String? = nil, answerID: String, text: String? = nil, duration: Double = 0) -> ReflectionAward? {
         var value = snapshot(for: ownerID)
-        guard let question = QuestionMasterLibrary.question(questionID), !value.awards.contains(where: { $0.id == answerID }) else { return nil }
+        let question = questionID.flatMap { QuestionMasterLibrary.question($0) }
+        guard (questionID == nil || question != nil), !value.awards.contains(where: { $0.id == answerID }) else { return nil }
         let words = text?.split(whereSeparator: \.isWhitespace).count ?? 0
         let seconds = duration.isFinite ? min(180, max(0, duration)) : 0
-        let points = text == nil ? 40 + Int(seconds / 30) * 5 : 25 + min(45, words / 3)
+        let points = text == nil ? (questionID == nil ? 25 : 40) + Int(seconds / 30) * 5 : 25 + min(45, words / 3)
         let award = ReflectionAward(id: answerID, ownerID: ownerID, questionID: questionID,
             points: points, previousTotal: value.points, date: Date())
         if let text {
             let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !clean.isEmpty else { return nil }
+            guard !clean.isEmpty, let questionID, let question else { return nil }
             value.textAnswers.append(ReflectionTextAnswer(id: answerID, questionID: questionID,
                 questionText: question.text, text: clean, date: award.date))
         }

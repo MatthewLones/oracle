@@ -13,16 +13,22 @@ final class QuestionMasterUITests: XCTestCase {
         return app
         #endif
     }
-    func testQuestionCategoriesFilterAndSelectionWaitsForRecording() throws {
+    func testPlainQuestionListQueuesAndRightSwipeClearsWithoutAnswering() throws {
         let app = try launch()
         app.buttons["home.questions"].tap()
-        app.buttons["questions.category.People"].tap()
-        XCTAssertFalse(app.buttons["questions.card.small-moment"].exists)
-        let question = app.buttons["questions.card.learned-from-someone"]
+        XCTAssertFalse(app.buttons["questions.category.People"].exists)
+        XCTAssertFalse(app.buttons["questions.close"].exists)
+        let question = app.buttons["questions.card.small-moment"]
         XCTAssertTrue(question.waitForExistence(timeout: 5))
         question.tap()
-        XCTAssertTrue(app.buttons["oracle.selected-question"].waitForExistence(timeout: 5))
+        let selected = app.buttons["oracle.selected-question"]
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["oracle.record"].value as? String, "Idle")
+        selected.swipeRight()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: selected)
+        waitForExpectations(timeout: 5)
+        app.buttons["home.questions"].tap()
+        XCTAssertTrue(app.buttons["questions.card.small-moment"].waitForExistence(timeout: 5))
     }
     func testCancellingTextAnswerKeepsQuestionAvailable() throws {
         let app = try launch()

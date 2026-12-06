@@ -10,9 +10,12 @@ final class AppStore {
     var lastRefresh: Date?
     var isRefreshing = false
     var isCapturingMedia = false
+    var oracleFocused = false
+    var recordingSaveEvent: RecordingSaveEvent?
     var displayDate = Date()
     let tribes: FriendCircles
     let reflections: ReflectionJournal
+    let journal: DailyJournalStore
 
     @ObservationIgnored private let persistenceURL: URL
     @ObservationIgnored private var hasAppliedLaunchArguments = false
@@ -22,6 +25,11 @@ final class AppStore {
     init(persistenceURL: URL? = nil, seed: SeedData? = nil) {
         self.persistenceURL = persistenceURL ?? Self.defaultPersistenceURL
         reflections = ReflectionJournal(directory: self.persistenceURL.deletingLastPathComponent().appending(path: "OracleReflections"))
+        var processJournal = persistenceURL == nil && seed == nil
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--reset-demo") { processJournal = false }
+        #endif
+        journal = DailyJournalStore(directory: self.persistenceURL.deletingLastPathComponent().appending(path: "DailyJournal"), automaticProcessing: processJournal)
         tribes = FriendCircles(persistenceURL: persistenceURL == nil && seed == nil ? FriendCircles.defaultPersistenceURL : nil)
         let decoder = Self.decoder()
         let initialSeed = seed ?? Self.loadSeed()
@@ -34,6 +42,7 @@ final class AppStore {
             state = LocalState(seed: initialSeed)
         }
         tribes.reconcile(friendIDs: friends.map(\.id))
+        journal.prepareBaseline(people: state.seed.people, photos: state.seed.photos)
     }
 
     static var defaultPersistenceURL: URL {
@@ -132,9 +141,14 @@ final class AppStore {
            existing.ownerID != me.id { return false }
         let draft = PublicationDraft(id: id, items: [media], purpose: purpose,
                                      questionID: questionID, questionText: questionText)
+        let isNew = !state.seed.photos.contains { $0.id == "publication-\(id)-0" }
         let saved = publish(draft: draft, options: PublicationOptions(purpose: purpose, includeInBook: false))
-        if saved, let questionID {
-            reflections.complete(ownerID: me.id, questionID: questionID, answerID: "publication-\(id)-0")
+        if saved {
+            let award = reflections.complete(ownerID: me.id, questionID: questionID, answerID: "publication-\(id)-0")
+            if isNew {
+                recordingSaveEvent = RecordingSaveEvent(postID: "publication-\(id)-0", kind: media.kind, points: award?.points ?? 0)
+                if let photo = state.seed.photos.first(where: { $0.id == "publication-\(id)-0" }) { journal.enqueue(photo, store: self) }
+            }
         }
         return saved
     }
@@ -352,6 +366,7 @@ final class AppStore {
             state = LocalState(seed: Self.loadSeed())
             NoteDraftStore.resetAll()
             reflections.resetPreview()
+            journal.resetPreview(people: state.seed.people, photos: state.seed.photos)
         }
         if arguments.contains("--snapshot") {
             usesSnapshotDate = true
