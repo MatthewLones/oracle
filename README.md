@@ -1,5 +1,11 @@
 # Oracle
 
+The proposed standalone personal intelligence engine is documented in
+[its architecture and implementation plan](Backend/intelligence/README.md).
+That document preserves the full supplied brief and explains ingestion, typed
+memory, temporal context and isolation. It is planning documentation only;
+no engine has been implemented, tested or connected to the active app.
+
 A native iPhone reflection and contact prototype, evolved from Tribe. The bottom navigation is **Oracle, Discover/Friends, Messages, Profile**. Oracle opens by default.
 
 Tap the centered orb to start an audio recording; tap again to save it to the profile. Recording expands the orb, increases its microphone response and adds a continuous edge vignette across the status area, content and tab bar. The phone control sits at the top left and the camera at the top right; both move upward as the orb expands. Every saved recording earns a local points boost and animates into the profile tab with a saved acknowledgement. The date, home settings, visible transcripts and separate recording tab are removed. Sound effects are preloaded, louder media-audio tones. The input route is configured while idle without running a microphone. Discovery records a local audio file before requesting speech recognition; transcription starts after capture stops. The camera opens facing the caller, reuses a prepared inactive graph when permissions were already granted, and adds the second camera only when dual mode is requested.
