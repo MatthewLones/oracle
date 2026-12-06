@@ -17,10 +17,40 @@ final class OracleCallAudio: @unchecked Sendable {
     private var microphone: TimedAudioTrack?
     private var assistant: TimedAudioTrack?
     private var running = false
+    private var prepared = false
     private var inputTap = false
     private var outputTap = false
     private var queuedFrames = 0
     private var epoch: UInt64 = 0
+
+    /// Build voice-processing I/O while the network handshake is in flight.
+    /// No microphone tap, recording or playback starts during preparation.
+    func prepare() async throws {
+        try await withCheckedThrowingContinuation { (reply: CheckedContinuation<Void, Error>) in
+            queue.async {
+                do { try self.prepareGraph(); reply.resume() }
+                catch { self.tearDown(); reply.resume(throwing: error) }
+            }
+        }
+    }
+    private func prepareGraph() throws {
+        guard !prepared else { return }
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: playbackFormat)
+        try engine.inputNode.setVoiceProcessingEnabled(true)
+        // Voice-processing setup can restore the receiver route. Choose the
+        // built-in speaker after that setup, before negotiating tap formats.
+        let session = AVAudioSession.sharedInstance()
+        try session.overrideOutputAudioPort(.speaker)
+        let inputFormat = engine.inputNode.outputFormat(forBus: 0)
+        let outputFormat = engine.mainMixerNode.outputFormat(forBus: 0)
+        guard inputFormat.sampleRate > 0, outputFormat.sampleRate > 0,
+              let input = AVAudioConverter(from: inputFormat, to: pcm),
+              let output = AVAudioConverter(from: outputFormat, to: pcm) else { throw CaptureFailure.unavailable }
+        inputConverter = input; outputConverter = output
+        engine.prepare()
+        prepared = true
+    }
 
     func start(in folder: URL) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -29,19 +59,9 @@ final class OracleCallAudio: @unchecked Sendable {
                     self.epoch = mach_absolute_time()
                     self.microphone = try TimedAudioTrack(url: folder.appending(path: "microphone.caf"), format: self.pcm, epoch: self.epoch)
                     self.assistant = try TimedAudioTrack(url: folder.appending(path: "assistant.caf"), format: self.pcm, epoch: self.epoch)
-                    self.engine.attach(self.player)
-                    self.engine.connect(self.player, to: self.engine.mainMixerNode, format: self.playbackFormat)
-                    try self.engine.inputNode.setVoiceProcessingEnabled(true)
-                    // Voice-processing setup can restore the receiver route. Choose the
-                    // built-in speaker after that setup, before negotiating tap formats.
-                    let session = AVAudioSession.sharedInstance()
-                    try session.overrideOutputAudioPort(.speaker)
+                    try self.prepareGraph()
                     let inputFormat = self.engine.inputNode.outputFormat(forBus: 0)
                     let outputFormat = self.engine.mainMixerNode.outputFormat(forBus: 0)
-                    guard inputFormat.sampleRate > 0, outputFormat.sampleRate > 0,
-                          let input = AVAudioConverter(from: inputFormat, to: self.pcm),
-                          let output = AVAudioConverter(from: outputFormat, to: self.pcm) else { throw CaptureFailure.unavailable }
-                    self.inputConverter = input; self.outputConverter = output
                     self.running = true
                     self.engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, time in
                         guard let copy = Self.copy(buffer), let self else { return }
@@ -58,7 +78,7 @@ final class OracleCallAudio: @unchecked Sendable {
                     self.engine.prepare()
                     try self.engine.start()
                     // Starting Voice I/O can apply its route policy again.
-                    try session.overrideOutputAudioPort(.speaker)
+                    try AVAudioSession.sharedInstance().overrideOutputAudioPort(.speaker)
                     self.player.play()
                     continuation.resume()
                 } catch {

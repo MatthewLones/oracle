@@ -33,11 +33,12 @@ struct OracleDrawer: View {
                 }
             }
             .navigationDestination(for: DiscoveryCandidate.self) { candidate in
-                candidateDetail(candidate).navigationTitle("A possible connection")
+                candidateDetail(candidate).navigationTitle(DiscoveryAvatarCatalog.name(seed: candidate.seed))
                     .navigationBarTitleDisplayMode(.inline).toolbarRole(.editor)
             }
         }
         .accessibilityIdentifier("oracle.drawer")
+        .modifier(ConnectionPokeOverlay())
         .sensoryFeedback(.success, trigger: feedback) { _, _ in store.state.hapticsEnabled }
         .onAppear { model.prepareOracleForOpening(); store.oracleFocused = model.oracleStage == .thinking }
         .onDisappear { voice.cancel(); model.cancelSpokenSearch(); store.oracleFocused = false }
@@ -51,10 +52,12 @@ struct OracleDrawer: View {
         .task(id: model.oracleStage) {
             guard model.oracleStage == .thinking else { return }
             do {
+                let began = ContinuousClock.now
                 if model.pendingVoice != nil {
                     guard await model.finishSpokenSearch() else { return }
                 }
-                await Task.yield()
+                let remaining = Duration.seconds(3.2) - began.duration(to: .now)
+                if remaining > .zero { try await Task.sleep(for: remaining) }
                 try Task.checkCancellation()
                 withAnimation(reduceMotion ? nil : .smooth(duration: 0.4)) { model.finishOracleSearch() }
             } catch {
@@ -97,7 +100,7 @@ struct OracleDrawer: View {
                     .disabled(model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || voice.isBusy)
                     .accessibilityIdentifier("oracle.submit")
             }.padding(22).padding(.bottom, 20)
-        }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
+        }.scrollIndicators(.visible).scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("oracle.compose")
     }
 
@@ -207,7 +210,7 @@ struct OracleDrawer: View {
                         identifier: "discovery.candidate.\(candidate.id)", leftTitle: "Pass", rightTitle: "Reach out",
                         onTap: { path.append(candidate) },
                         onLeft: { withAnimation { if model.pass(candidate) { feedback += 1 } } },
-                        onRight: { withAnimation { if model.reachOut(to: candidate) != nil { feedback += 1 } } })
+                        onRight: { withAnimation { if model.reachOut(to: candidate) != nil { store.connectionPoke = ConnectionPoke(seed: candidate.seed); feedback += 1 } } })
                         .modifier(DiscoveryScrollArrival(index: index)).id(candidate.id)
                 }
                 if model.oracleResults.isEmpty {
@@ -216,7 +219,7 @@ struct OracleDrawer: View {
                 }
                 if let error = model.voiceSearchError ?? model.persistenceError { Text(error).font(.footnote).foregroundStyle(.red) }
             }.padding(24).padding(.top, 12).padding(.bottom, 20)
-        }.scrollIndicators(.hidden).accessibilityIdentifier("oracle.results")
+        }.scrollIndicators(.visible).accessibilityIdentifier("oracle.results")
     }
 
     private func candidateDetail(_ candidate: DiscoveryCandidate) -> some View {
@@ -225,7 +228,7 @@ struct OracleDrawer: View {
                 DiscoveryComparisonCard(seed: candidate.seed, approvedByMe: false, approvedByThem: false)
                 candidateActions(candidate, returnToResults: true)
             }.padding(22)
-        }.scrollIndicators(.hidden).background(JournalStyle.background)
+        }.scrollIndicators(.visible).background(JournalStyle.background)
     }
 
     private func candidateActions(_ candidate: DiscoveryCandidate, returnToResults: Bool) -> some View {
@@ -239,6 +242,7 @@ struct OracleDrawer: View {
             }.buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.candidate.pass.\(candidate.id)")
             Button("Approve") {
                 if model.reachOut(to: candidate) != nil {
+                    store.connectionPoke = ConnectionPoke(seed: candidate.seed)
                     feedback += 1
                     if returnToResults { path.removeAll() }
                 }

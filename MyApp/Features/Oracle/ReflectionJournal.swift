@@ -127,6 +127,17 @@ final class ReflectionJournal {
     }
     #endif
 
+    static func demoMultiplier(duration: Double) -> Double {
+        let seconds = duration.isFinite ? max(0, duration) : 0
+        switch seconds {
+        case 120...: return 2
+        case 60...: return 1.8
+        case 30...: return 1.6
+        case 15...: return 1.4
+        default: return 1.2
+        }
+    }
+
     @discardableResult
     func complete(ownerID: String, questionID: String? = nil, answerID: String, text: String? = nil, duration: Double = 0, qualityMultiplier: Double? = nil, qualityReason: String? = nil, countsForStreak: Bool = true) -> ReflectionAward? {
         var value = snapshot(for: ownerID)
@@ -134,17 +145,15 @@ final class ReflectionJournal {
         guard (questionID == nil || question != nil), !value.awards.contains(where: { $0.id == answerID }) else { return nil }
         // Demo evaluation. A later answer assessor supplies a score in this same range.
         let base = questionID == nil ? 25 : 40
-        let proposed = qualityMultiplier ?? (questionID == nil ? 1 : 1.2)
-        let multiplier = proposed.isFinite ? min(2, max(1, proposed)) : 1
+        let proposed = qualityMultiplier ?? Self.demoMultiplier(duration: duration)
+        let multiplier = proposed.isFinite ? min(2, max(1.2, proposed)) : 1.2
         let points = Int((Double(base) * multiplier).rounded())
         let suppliedReason = qualityReason?.trimmingCharacters(in: .whitespacesAndNewlines)
         let reason: String
         if let suppliedReason, !suppliedReason.isEmpty { reason = String(suppliedReason.prefix(1200)) }
-        else if qualityMultiplier == nil && questionID != nil {
-            reason = "A fixed 1.2× demo bonus for answering a question. Quality assessment isn’t connected yet."
-        } else if qualityMultiplier != nil {
-            reason = "This answer received a \(multiplier.formatted(.number.precision(.fractionLength(1))))× multiplier. No assessment explanation was provided."
-        } else { reason = "Standard points for saving a reflection." }
+        else {
+            reason = "Up to 2× for the quality, richness, depth and thoughtfulness of your answer. This demo uses recording length."
+        }
         let now = Date()
         let dates = value.awards.filter { $0.streakEligible != false }.map(\.date)
         let previousStreak = ReflectionStreak.current(dates: dates, now: now)

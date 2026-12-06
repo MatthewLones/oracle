@@ -6,15 +6,7 @@ struct DiscoveryActivityCard: View {
     var onMessage: () -> Void = {}
     @Environment(AppStore.self) private var store
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Your first adventure").font(JournalStyle.heading(28)).tracking(-0.5)
-            ForEach(TorontoAdventure.plans(for: personID)) { plan in
-                TorontoAdventureView(adventure: plan) {
-                    store.activityDrafts["\(store.me.id)|\(personID)"] = plan
-                    onMessage()
-                }
-            }
-        }
+        SharedActivitiesSection(personID: personID, onMessage: onMessage)
     }
 }
 

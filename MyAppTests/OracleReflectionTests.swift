@@ -158,13 +158,19 @@ import XCTest
         XCTAssertFalse(model.foundEntries.contains { $0.id == incoming.id })
     }
 
+    func testDurationBasedDemoMultipliersCoverTheRequestedRange() {
+        for (duration, expected) in [(0.0, 1.2), (14.9, 1.2), (15, 1.4), (30, 1.6), (60, 1.8), (120, 2.0), (900, 2.0)] {
+            XCTAssertEqual(ReflectionJournal.demoMultiplier(duration: duration), expected)
+        }
+        XCTAssertEqual(ReflectionJournal.demoMultiplier(duration: .nan), 1.2)
+    }
     func testMultipliersAreBoundedPersistedAndNeverRewriteHistoricalAwards() throws {
         let journal = ReflectionJournal(directory: folder())
         let demo = try XCTUnwrap(journal.complete(ownerID: "matt", questionID: "small-moment", answerID: "demo", text: "A thoughtful moment."))
         XCTAssertEqual(demo.basePoints, 40); XCTAssertEqual(demo.multiplier, 1.2); XCTAssertEqual(demo.points, 48)
-        XCTAssertTrue(demo.displayedMultiplierReason.contains("demo bonus"))
+        XCTAssertTrue(demo.displayedMultiplierReason.contains("recording length"))
         let low = try XCTUnwrap(journal.complete(ownerID: "matt", questionID: "feel-yourself", answerID: "low", duration: 2, qualityMultiplier: 0.2))
-        XCTAssertEqual(low.points, 40); XCTAssertEqual(low.multiplier, 1)
+        XCTAssertEqual(low.points, 48); XCTAssertEqual(low.multiplier, 1.2)
         let high = try XCTUnwrap(journal.complete(ownerID: "matt", questionID: "quiet-gratitude", answerID: "high", duration: 3, qualityMultiplier: 9, qualityReason: "You connected a specific memory to a personal value."))
         XCTAssertEqual(high.points, 80); XCTAssertEqual(high.multiplier, 2)
         XCTAssertEqual(high.displayedMultiplierReason, "You connected a specific memory to a personal value.")

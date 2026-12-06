@@ -31,7 +31,7 @@ struct ProfileStreakBadge: View {
     var body: some View {
         let dates = store.reflections.snapshot(for: personID).awards.filter { $0.streakEligible != false }.map(\.date)
         return TimelineView(.periodic(from: .now, by: 60)) { timeline in
-            let streak = ReflectionStreak.current(dates: dates, now: max(timeline.date, Date()))
+            let streak = OraclePublicProfileData.streak(personID: personID, earnedDates: dates, now: max(timeline.date, Date()))
             HStack(spacing: 4) {
                 Image(systemName: streak.count > 0 ? "flame.fill" : "flame")
                     .font(.system(size: 15, weight: .medium))

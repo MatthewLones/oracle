@@ -17,7 +17,7 @@ struct ProfileView: View {
     @State private var recordedSeconds = 0.0
     private var person: Person { store.person(personID) ?? suppliedPerson ?? store.me }
     private var isMe: Bool { personID == store.me.id }
-    private var recordings: [JournalPhoto] { store.photos(for: personID).filter { $0.kind != .photo } }
+    private var recordings: [JournalPhoto] { isMe ? store.photos(for: personID).filter { $0.kind != .photo } : [] }
 
     var body: some View {
         GeometryReader { geometry in
@@ -26,9 +26,10 @@ struct ProfileView: View {
                     OracleProfileCard(person: person, recordings: recordings, recordedSeconds: recordedSeconds,
                                       onSettings: { settings = true }, onQuestions: isMe ? { questionHistory = true } : nil).padding(.top, 18)
                     if isMe { integrationRow.padding(.top, 8) }
-                    knowledge.padding(.vertical, 10)
+                    if isMe { knowledge.padding(.vertical, 10) }
+                    else { connection.padding(.top, 12) }
                     if !isMe {
-                        DiscoveryActivityCard(active: true, personID: personID, onMessage: { planningConversation = true })
+                        SharedActivitiesSection(personID: personID, onMessage: { planningConversation = true })
                             .padding(.horizontal, 20).accessibilityElement(children: .contain).accessibilityIdentifier("profile.adventures")
                     }
                     if isMe {
@@ -37,9 +38,11 @@ struct ProfileView: View {
                             DailyJournalDayView(personID: personID, day: day)
                         }
                     }
+                    if isMe {
                     sectionHeading("Source files", identifier: "sources") { allSources = true }.padding(.top, 34)
                     ForEach(store.recordingDays(for: personID).prefix(2)) { day in
                         dayRow(day, tileWidth: max(72, (geometry.size.width - 40) / 4.15))
+                    }
                     }
                 }.padding(.bottom, 24)
             }.scrollIndicators(.hidden).accessibilityIdentifier("profile.recordings")
@@ -99,6 +102,15 @@ struct ProfileView: View {
                 .buttonStyle(.plain).accessibilityLabel("View all \(title.lowercased())")
                 .accessibilityIdentifier("profile.\(identifier).more")
         }.padding(.horizontal, 24)
+    }
+    private var connection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Your connection").font(JournalStyle.heading(26)).tracking(-0.5)
+            Text(OraclePublicProfileData.connection(personID: personID)).font(.system(size: 15)).lineSpacing(5).foregroundStyle(.secondary)
+            if let friend = OraclePortrait.mutualFriend(personID, store: store) {
+                Label("Knows \(friend.name)", systemImage: "person.2").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }.padding(.horizontal, 24).accessibilityIdentifier("profile.connection")
     }
     private var knowledge: some View {
         VStack(alignment: .leading, spacing: 12) {

@@ -5,6 +5,7 @@ struct DiscoveryComparisonCard: View {
     var approvedByMe: Bool
     var approvedByThem: Bool
     var personID: String? = nil
+    var textViewportHeight: CGFloat? = nil
     @Environment(AppStore.self) private var store
     private var otherID: String { personID ?? TorontoAdventure.personID(seed: seed, excluding: store.me.id) }
     var body: some View {
@@ -17,7 +18,7 @@ struct DiscoveryComparisonCard: View {
                 side("You", caption: "Shared with them", text: OraclePortrait.comparison(store.me.id))
                 Rectangle().fill(DiscoveryStyle.ink.opacity(0.18)).frame(width: 0.6)
                 side("Them", caption: "Shared with you", text: OraclePortrait.comparison(otherID))
-            }.frame(height: 380)
+            }
                 .background(JournalStyle.surface, in: RoundedRectangle(cornerRadius: 23))
                 .overlay(RoundedRectangle(cornerRadius: 23).stroke(JournalStyle.line, lineWidth: 0.8))
                 .shadow(color: .black.opacity(0.08), radius: 18, y: 9)
@@ -31,8 +32,17 @@ struct DiscoveryComparisonCard: View {
         VStack(alignment: .leading, spacing: 13) {
             Text(title).font(JournalStyle.heading(28)).tracking(-0.5)
             Text(caption).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-            ScrollView { Text(text).font(.system(size: 13)).lineSpacing(4).fixedSize(horizontal: false, vertical: true) }.frame(minHeight: 220)
-                .accessibilityIdentifier("discovery.comparison.\(title.lowercased())")
+            Group {
+                if let textViewportHeight {
+                    ScrollView {
+                        Text(text).font(.system(size: 13)).lineSpacing(4).fixedSize(horizontal: false, vertical: true).padding(.bottom, 20)
+                    }.scrollIndicators(.visible).frame(height: textViewportHeight)
+                        .overlay(alignment: .bottom) {
+                            LinearGradient(colors: [.clear, JournalStyle.surface], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 20).allowsHitTesting(false)
+                        }
+                } else { Text(text).font(.system(size: 13)).lineSpacing(4).fixedSize(horizontal: false, vertical: true) }
+            }.accessibilityIdentifier("discovery.comparison.\(title.lowercased())")
         }.padding(17).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     private func seal(isMe: Bool, approved: Bool) -> some View {
@@ -61,18 +71,14 @@ struct DiscoveryConfetti: View {
             Canvas { context, size in
                 guard !reduceMotion, t < 3 else { return }
                 let colours: [Color] = [DiscoveryStyle.forest, .orange, .mint, .yellow, .pink]
-                for index in 0..<90 {
-                    let delay = discoveryRandom(index + 17) * 0.7
-                    let age = t - delay
-                    guard age >= 0 else { continue }
-                    let origin = discoveryRandom(index + 231) * size.width
-                    let drift = (discoveryRandom(index + 32) - 0.5) * 110
-                    let x = origin + sin(age * 2.4 + Double(index)) * 22 + drift * age
-                    let y = -24 - discoveryRandom(index + 19) * 65 + age * (105 + discoveryRandom(index + 51) * 120) + age * age * 65
+                for index in 0..<55 {
+                    let angle = Double(index) * 2.39996
+                    let speed = 90 + discoveryRandom(index + 211) * 200
+                    let x = size.width / 2 + cos(angle) * speed * t
+                    let y = size.height * 0.28 + sin(angle) * speed * t + t * t * 110
                     var layer = context
-                    layer.opacity = min(1, age * 8) * max(0, 1 - max(0, age - 1.5) / 1.5)
-                    layer.translateBy(x: x, y: y); layer.rotate(by: .degrees(age * Double(index % 9 + 1) * 55))
-                    layer.scaleBy(x: 0.35 + abs(cos(age * 5 + Double(index))) * 0.65, y: 1)
+                    layer.opacity = max(0, 1 - t / 3)
+                    layer.translateBy(x: x, y: y); layer.rotate(by: .degrees(t * Double(index % 9 + 1) * 70))
                     layer.fill(Path(roundedRect: CGRect(x: -3, y: -5, width: 6, height: 10), cornerRadius: 1), with: .color(colours[index % colours.count]))
                 }
             }

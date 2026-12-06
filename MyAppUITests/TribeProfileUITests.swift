@@ -64,7 +64,7 @@ final class OracleProfileUITests: XCTestCase {
         capture(app, "Oracle Recording Focus")
         orb.tap()
         XCTAssertTrue(app.staticTexts["Saved to profile"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.staticTexts["+25"].exists)
+        XCTAssertTrue(app.staticTexts["+30"].exists)
         capture(app, "Oracle Saved Recording Boost")
     }
     func testDailyJournalCitationsOpenTheSourceAtTheCitedTime() {
@@ -179,7 +179,7 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Gaining levels"].exists)
         app.buttons["reflection.multiplier.info"].tap()
         XCTAssertTrue(app.staticTexts["reflection.multiplier.reason"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["reflection.multiplier.reason"].label.contains("demo bonus"))
+        XCTAssertTrue(app.staticTexts["reflection.multiplier.reason"].label.contains("recording length"))
         capture(app, "Oracle Multiplier Explanation")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
         capture(app, "Oracle Reward Without Streak")
@@ -189,7 +189,7 @@ final class OracleProfileUITests: XCTestCase {
         app.buttons["tab.profile"].tap()
         let badge = app.descendants(matching: .any)["profile.streak.matt"].firstMatch
         XCTAssertTrue(badge.waitForExistence(timeout: 5))
-        XCTAssertEqual(badge.value as? String, "1 day")
+        XCTAssertEqual(badge.value as? String, "24 days")
         let avatar = app.buttons["profile.avatar.matt"]
         XCTAssertGreaterThan(badge.frame.minY, avatar.frame.maxY)
         XCTAssertEqual(badge.frame.midX, avatar.frame.midX, accuracy: 2)
@@ -207,9 +207,23 @@ final class OracleProfileUITests: XCTestCase {
         friend.tap()
         let badge = app.descendants(matching: .any)["profile.streak.\(id)"].firstMatch
         XCTAssertTrue(badge.waitForExistence(timeout: 5))
-        XCTAssertEqual(badge.value as? String, "0 days")
+        XCTAssertNotEqual(badge.value as? String, "0 days")
         XCTAssertGreaterThan(badge.frame.minY, app.buttons["profile.avatar.\(id)"].frame.maxY)
-        capture(app, "Oracle Public Identity Streak")
+        XCTAssertFalse(app.buttons["profile.share"].exists)
+        XCTAssertFalse(app.otherElements["profile.knowledge"].exists)
+        XCTAssertFalse(app.buttons["profile.sources.more"].exists)
+        XCTAssertFalse(app.buttons["profile.notes.more"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["profile.connection"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["profile.contact.instagram"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["profile.contact.snapchat"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["profile.contact.phone"].firstMatch.exists)
+        capture(app, "Oracle Private Friend Profile")
+        let done = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "activity.done.")).firstMatch
+        for _ in 0..<5 where !done.isHittable { app.scrollViews["profile.recordings"].swipeUp() }
+        XCTAssertTrue(done.isHittable)
+        let planID = String(done.identifier.dropFirst("activity.done.".count)); done.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["activity.completed.\(planID)"].firstMatch.waitForExistence(timeout: 4))
+        capture(app, "Oracle Shared Activity Done")
     }
     func testQueuedQuestionStaysAboveTheVideoPreview() {
         let app = launch()
@@ -277,6 +291,8 @@ final class OracleProfileUITests: XCTestCase {
         let next = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.candidate.candidate-")).firstMatch
         let secondID = next.identifier
         next.swipeRight()
+        XCTAssertTrue(app.descendants(matching: .any)["discovery.poke.sent"].firstMatch.waitForExistence(timeout: 2))
+        capture(app, "Oracle Poke Sent")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons[secondID])
         waitForExpectations(timeout: 5)
     }
@@ -309,8 +325,8 @@ final class OracleProfileUITests: XCTestCase {
         let wrapping = app.buttons["discovery.unwrap"]
         XCTAssertTrue(wrapping.waitForExistence(timeout: 5))
         wrapping.tap()
-        XCTAssertTrue(app.buttons["profile.share"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["profile.username"].exists)
+        XCTAssertTrue(app.staticTexts["profile.username"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["profile.share"].exists)
         XCTAssertFalse(app.buttons["discovery.profile.book"].exists)
         XCTAssertFalse(app.buttons["discovery.profile.source"].exists)
         capture(app, "Oracle Unwrapped Profile")
@@ -436,11 +452,41 @@ final class OracleProfileUITests: XCTestCase {
         let form = app.collectionViews.firstMatch
         let instagram = app.textFields["profile.edit.instagram"]
         for _ in 0..<5 where !instagram.isHittable { form.swipeUp() }
-        instagram.tap(); instagram.typeText("evan.test")
+        for _ in 0..<5 {
+            let limit = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY - 12 : app.frame.height
+            if instagram.isHittable && instagram.frame.maxY < limit { break }
+            let startY = min(form.frame.maxY - 70, limit - 45)
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: form.frame.minX + 8, dy: startY))
+            let end = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: form.frame.minX + 8, dy: form.frame.minY + 70))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        let instagramCount = (instagram.value as? String)?.count ?? 0
+        instagram.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        instagram.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: instagramCount) + "evan.test")
         let snapchat = app.textFields["profile.edit.snapchat"]
-        snapchat.tap(); snapchat.typeText("evan.snap")
+        for _ in 0..<5 {
+            let limit = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY - 12 : app.frame.height
+            if snapchat.isHittable && snapchat.frame.maxY < limit { break }
+            let startY = min(form.frame.maxY - 70, limit - 45)
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: form.frame.minX + 8, dy: startY))
+            let end = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: form.frame.minX + 8, dy: form.frame.minY + 70))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        let snapchatCount = (snapchat.value as? String)?.count ?? 0
+        snapchat.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        snapchat.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: snapchatCount) + "evan.snap")
         let phone = app.textFields["profile.edit.phone"]
-        phone.tap(); phone.typeText("5550100")
+        for _ in 0..<5 {
+            let limit = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY - 12 : app.frame.height
+            if phone.isHittable && phone.frame.maxY < limit { break }
+            let startY = min(form.frame.maxY - 70, limit - 45)
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: form.frame.minX + 8, dy: startY))
+            let end = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: form.frame.minX + 8, dy: form.frame.minY + 70))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        let phoneCount = (phone.value as? String)?.count ?? 0
+        phone.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        phone.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: phoneCount) + "5550100")
         let save = app.buttons["Save Changes"]
         for _ in 0..<5 where !save.isHittable { form.swipeUp() }
         save.tap()

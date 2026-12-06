@@ -69,6 +69,38 @@ import XCTest
         (view as? T).map { [$0] } ?? view.subviews.flatMap { subviews(type, in: $0) }
     }
 
+    func testTapRecordThenZoomThroughThePreparedPreviewAndHeldShutter() async throws {
+        let store = isolatedStore(), camera = CaptureCamera()
+        defer { camera.stop() }
+        try await render(AddMediaSheet(date: Date(), preparedCamera: camera).environment(store), name: "Phone Zoom Capture") { view in
+            for _ in 0..<160 where !camera.ready && camera.error == nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertTrue(camera.ready, camera.error ?? "Camera must become ready.")
+            let preview = try XCTUnwrap(subviews(CameraPreviewSurface.PreviewView.self, in: view).first)
+            let shutter = try XCTUnwrap(subviews(CaptureShutter.ShutterControl.self, in: view).first { $0.accessibilityIdentifier == "camera-shutter" })
+            preview.zoomChanged?(1.5)
+            try await Task.sleep(for: .milliseconds(200))
+            let beforeValue = await camera.currentDeviceZoomFactor()
+            let before = try XCTUnwrap(beforeValue)
+            XCTAssertEqual(before, 1.5, accuracy: 0.1, "The prepared preview must drive the camera that is actually running.")
+            XCTAssertTrue(shutter.accessibilityActivate())
+            XCTAssertTrue(camera.isRecording)
+            preview.zoomChanged?(1.8)
+            try await Task.sleep(for: .milliseconds(200))
+            let pinchValue = await camera.currentDeviceZoomFactor()
+            let pinch = try XCTUnwrap(pinchValue)
+            XCTAssertEqual(pinch, 1.8, accuracy: 0.1)
+            shutter.begin(at: CGPoint(x: 56, y: 700)); shutter.beginHold()
+            shutter.move(to: CGPoint(x: 56, y: 630)); shutter.finish(inside: false, cancelled: false)
+            try await Task.sleep(for: .milliseconds(350))
+            let heldValue = await camera.currentDeviceZoomFactor()
+            let held = try XCTUnwrap(heldValue)
+            XCTAssertGreaterThan(held, 2.2)
+            XCTAssertTrue(camera.isRecording, "Releasing a zoom gesture must keep the tap-started recording running.")
+            capture(view, name: "Phone Tap Record Then Zoom")
+            camera.stop()
+        }
+    }
+
     func testPublicStreaksRenderUnderOpenedProfileAvatars() async throws {
         let store = isolatedStore()
         _ = try XCTUnwrap(store.reflections.complete(ownerID: store.me.id, questionID: "small-moment", answerID: "isolated-streak", text: "A quiet walk helped me reflect."))
@@ -320,6 +352,7 @@ import XCTest
         var peak = 0.0
         for _ in 0..<30 { try await Task.sleep(for: .milliseconds(100)); peak = max(peak, controller.assistantLevel) }
         XCTAssertGreaterThan(peak, 0.01, "The orb meter must use actual rendered speaker audio.")
+        XCTAssertTrue(controller.hasAssistantAudio); XCTAssertFalse(OracleFeedback.isCalling)
         controller.end()
         for _ in 0..<100 where controller.phase != .idle { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertNil(controller.errorMessage)
@@ -385,15 +418,23 @@ import XCTest
                 }
             }
         }
+        let callBegan = Date()
         controller.toggle(store: store, question: QuestionMasterLibrary.question("quiet-gratitude"))
         for _ in 0..<260 where controller.phase == .connecting { try await Task.sleep(for: .milliseconds(100)) }
         guard controller.phase == .active else {
             XCTFail("\(controller.errorMessage ?? "Audio must connect.") \(controller.diagnosticCode ?? "")")
             return
         }
+        if !controller.hasAssistantAudio { XCTAssertTrue(OracleFeedback.isCalling, "Ringback must continue until the assistant is actually audible.") }
         var peak = 0.0
-        for _ in 0..<140 { try await Task.sleep(for: .milliseconds(100)); peak = max(peak, controller.assistantLevel) }
+        var firstAudible: Date?
+        for _ in 0..<100 {
+            try await Task.sleep(for: .milliseconds(100)); peak = max(peak, controller.assistantLevel)
+            if controller.hasAssistantAudio, firstAudible == nil { firstAudible = Date() }
+        }
+        if let firstAudible { print("Oracle first assistant audio milliseconds: \(Int(firstAudible.timeIntervalSince(callBegan) * 1000))") }
         XCTAssertGreaterThan(peak, 0.01, "The orb meter must use actual rendered speaker audio.")
+        XCTAssertTrue(controller.hasAssistantAudio); XCTAssertFalse(OracleFeedback.isCalling)
         let opening = controller.fragments.filter { $0.speaker == .assistant }.map(\.text).joined().lowercased()
         XCTAssertTrue(opening.contains("matt")); XCTAssertTrue(opening.contains("grateful") || opening.contains("thankful"))
         let routes = AVAudioSession.sharedInstance().currentRoute.outputs.map { $0.portType.rawValue }

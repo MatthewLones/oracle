@@ -101,9 +101,9 @@ private struct EditProfileSheet: View {
         _username = State(initialValue: person.username)
         _homebase = State(initialValue: person.homebase)
         _age = State(initialValue: person.age.map(String.init) ?? "")
-        _instagram = State(initialValue: person.instagram ?? "")
-        _snapchat = State(initialValue: person.snapchat ?? "")
-        _phoneNumber = State(initialValue: person.phoneNumber ?? "")
+        _instagram = State(initialValue: OraclePublicProfileData.contacts(for: person).instagram)
+        _snapchat = State(initialValue: OraclePublicProfileData.contacts(for: person).snapchat)
+        _phoneNumber = State(initialValue: OraclePublicProfileData.contacts(for: person).phone)
     }
     var body: some View {
         VStack(spacing: 0) {

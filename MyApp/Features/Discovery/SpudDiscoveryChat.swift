@@ -91,19 +91,25 @@ struct DiscoveryBrowserDrawer: View {
                         candidateDetail(candidate)
                     }
                 }
-                .navigationTitle("Your discovery").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle({
+                    switch destination {
+                    case .candidate(let candidate): return DiscoveryAvatarCatalog.name(seed: candidate.seed)
+                    case .entry(let id, _): return DiscoveryAvatarCatalog.name(seed: model.entry(id)?.seed ?? 0)
+                    }
+                }()).navigationBarTitleDisplayMode(.inline)
                 .toolbarRole(.editor)
                 .toolbarBackground(.hidden, for: .navigationBar)
                 .background(JournalStyle.background)
             }
         }
+        .modifier(ConnectionPokeOverlay())
         .sensoryFeedback(.success, trigger: feedback) { _, _ in store.state.hapticsEnabled }
         .task {
             guard isSearch else { return }
             searching = true
             shownCount = 0
             do {
-                try await Task.sleep(for: .milliseconds(450))
+                try await Task.sleep(for: .milliseconds(1500))
                 while shownCount < model.availableCandidates.count {
                     try Task.checkCancellation()
                     shownCount += 1
@@ -147,7 +153,7 @@ struct DiscoveryBrowserDrawer: View {
                                            onLeft: {
                             withAnimation { if outgoing { model.revoke(entry.id) } else { model.decline(entry.id) } }
                             feedback += 1
-                        }, onRight: { model.approve(entry.id); feedback += 1; path.append(.entry(entry.id, true)) })
+                        }, onRight: { model.approve(entry.id); store.connectionPoke = ConnectionPoke(seed: entry.seed); feedback += 1; path.append(.entry(entry.id, true)) })
                             .modifier(DiscoveryScrollArrival(index: index)).id(entry.id)
                     }
                     if entries.isEmpty {
@@ -157,7 +163,7 @@ struct DiscoveryBrowserDrawer: View {
                 if let error = model.persistenceError { Text(error).font(.footnote).foregroundStyle(.red) }
             }.padding(.horizontal, 28).padding(.vertical, 22)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.visible)
         .background(JournalStyle.background).accessibilityIdentifier("discovery.browser")
         .overlay(alignment: .top) {
             if isSearch && searching {
@@ -179,7 +185,7 @@ struct DiscoveryBrowserDrawer: View {
                         .buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.candidate.request")
                 }
             }.padding(22)
-        }.scrollIndicators(.hidden)
+        }.scrollIndicators(.visible)
     }
 
     private func empty(_ title: String, detail: String) -> some View {
@@ -187,8 +193,11 @@ struct DiscoveryBrowserDrawer: View {
 
     }
     private func reachOut(_ candidate: DiscoveryCandidate) {
-        withAnimation { _ = model.reachOut(to: candidate) }
-        feedback += 1
+        let requested = withAnimation { model.reachOut(to: candidate) }
+        if requested != nil {
+            store.connectionPoke = ConnectionPoke(seed: candidate.seed)
+            feedback += 1
+        }
     }
     private func pass(_ candidate: DiscoveryCandidate) {
         withAnimation { _ = model.pass(candidate) }
@@ -217,7 +226,7 @@ struct DiscoveryPreviewCard: View {
             HStack(spacing: 16) {
                 DiscoveryAnonymousAvatar(seed: seed).frame(width: 74, height: 74).clipShape(Circle())
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(revealed ? "Unwrapped" : "Potential friend").font(JournalStyle.heading(25)).tracking(-0.6)
+                    Text(DiscoveryAvatarCatalog.name(seed: seed)).font(JournalStyle.heading(25)).tracking(-0.6)
                         .lineLimit(1).minimumScaleFactor(0.75)
                     if ready {
                         Label(revealed ? "View again" : "Ready to unwrap", systemImage: "checkmark.circle")

@@ -19,6 +19,8 @@ final class OracleCallController {
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
     @ObservationIgnored private var networkSession: URLSession?
     @ObservationIgnored private var audio: OracleCallAudio?
+    @ObservationIgnored private var audioPreparation: Task<Void, Error>?
+    private(set) var hasAssistantAudio = false
     @ObservationIgnored private var lease: UUID?
     @ObservationIgnored private var store: AppStore?
     @ObservationIgnored private var manifest: OracleCallManifest?
@@ -48,7 +50,7 @@ final class OracleCallController {
         phase = .connecting; errorMessage = nil; fragments = []
         OracleFeedback.beginCalling()
         diagnosticCode = nil
-        microphoneLevel = 0; assistantLevel = 0
+        microphoneLevel = 0; assistantLevel = 0; hasAssistantAudio = false
         self.store = store
         store.isCapturingMedia = true
         previousIdleTimer = UIApplication.shared.isIdleTimerDisabled
@@ -68,20 +70,13 @@ final class OracleCallController {
                 configuration.urlCache = nil
                 let session = URLSession(configuration: configuration)
                 networkSession = session
-                var health = URLRequest(url: endpoint.health)
-                health.setValue("Bearer \(endpoint.token)", forHTTPHeaderField: "Authorization")
-                let (data, response) = try await session.data(for: health)
-                guard generation == requestID, !Task.isCancelled else { return }
-                guard (response as? HTTPURLResponse)?.statusCode == 200,
-                      (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["ready"] as? Bool == true else {
-                    throw OracleCallError.message("Set up the OpenAI API key on your Mac first.")
-                }
                 let allowed = await AVAudioApplication.requestRecordPermission()
                 guard generation == requestID, !Task.isCancelled else { return }
                 guard allowed else { throw OracleCallError.message("Allow microphone access in Settings to start a call.") }
                 manifest = OracleCallManifest(id: UUID().uuidString, ownerID: accountID, date: Date(), preferences: preferences)
                 manifest?.questionID = opening?.id; manifest?.questionText = opening?.text
                 if let opening { store.reflections.remember(ownerID: accountID, questionID: opening.id) }
+                audioPreparation = Task { try await self.prepareAudio(requestID: requestID) }
                 var request = URLRequest(url: endpoint.socket)
                 request.setValue("Bearer \(endpoint.token)", forHTTPHeaderField: "Authorization")
                 let connection = session.webSocketTask(with: request)
@@ -142,7 +137,7 @@ final class OracleCallController {
         }
     }
 
-    private func beginAudio(requestID: UUID, connection: URLSessionWebSocketTask) async throws {
+    private func prepareAudio(requestID: UUID) async throws {
         guard let manifest else { return }
         let acquired = try await CaptureAudioSession.shared.acquire(recording: true, voiceCall: true)
         guard generation == requestID, !Task.isCancelled else { CaptureAudioSession.shared.release(acquired); return }
@@ -151,6 +146,12 @@ final class OracleCallController {
         folder = directory
         let pipeline = OracleCallAudio()
         audio = pipeline
+        try await pipeline.prepare()
+    }
+
+    private func beginAudio(requestID: UUID, connection: URLSessionWebSocketTask) async throws {
+        try await audioPreparation?.value
+        guard generation == requestID, !Task.isCancelled, let pipeline = audio, let directory = folder else { return }
         let (stream, continuation) = AsyncStream<Data>.makeStream(bufferingPolicy: .bufferingOldest(50))
         outgoing = continuation
         pipeline.onMicrophone = { [weak self] bytes, level in
@@ -164,6 +165,10 @@ final class OracleCallController {
         pipeline.onSpeakerLevel = { [weak self] level in
             Task { @MainActor [weak self] in
                 guard let self, self.generation == requestID else { return }
+                if level > 0.002, !self.hasAssistantAudio {
+                    self.hasAssistantAudio = true
+                    OracleFeedback.endCalling()
+                }
                 self.assistantLevel = self.assistantLevel * 0.65 + level * 0.35
             }
         }
@@ -183,7 +188,6 @@ final class OracleCallController {
                 if let self, self.generation == requestID { self.end(error: "The voice connection was interrupted.") }
             }
         }
-        OracleFeedback.endCalling()
         try await pipeline.start(in: directory)
         guard generation == requestID, !Task.isCancelled else { _ = await pipeline.stop(); return }
         phase = .active
@@ -215,6 +219,7 @@ final class OracleCallController {
     func end(error: String? = nil) {
         guard phase == .connecting || phase == .active else { return }
         OracleFeedback.endCalling()
+        audioPreparation?.cancel(); audioPreparation = nil
         phase = .saving; generation = UUID()
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Save Oracle call") { [weak self] in
             Task { @MainActor [weak self] in self?.endBackgroundTask() }

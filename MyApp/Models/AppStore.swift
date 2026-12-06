@@ -11,6 +11,7 @@ final class AppStore {
     var isRefreshing = false
     var isCapturingMedia = false
     var oracleFocused = false
+    var connectionPoke: ConnectionPoke?
     var recordingSaveEvent: RecordingSaveEvent?
     var conversationDrafts: [String: String] = [:]
     var activityDrafts: [String: TorontoAdventure] = [:]
@@ -18,6 +19,7 @@ final class AppStore {
     let tribes: FriendCircles
     let reflections: ReflectionJournal
     let journal: DailyJournalStore
+    let sharedActivities: SharedActivityJournal
 
     @ObservationIgnored private let persistenceURL: URL
     @ObservationIgnored private var hasAppliedLaunchArguments = false
@@ -26,6 +28,7 @@ final class AppStore {
 
     init(persistenceURL: URL? = nil, seed: SeedData? = nil) {
         self.persistenceURL = persistenceURL ?? Self.defaultPersistenceURL
+        sharedActivities = SharedActivityJournal(url: self.persistenceURL.deletingLastPathComponent().appending(path: "shared-activities.json"))
         reflections = ReflectionJournal(directory: self.persistenceURL.deletingLastPathComponent().appending(path: "OracleReflections"))
         var processJournal = persistenceURL == nil && seed == nil
         #if DEBUG && targetEnvironment(simulator)
@@ -377,6 +380,7 @@ final class AppStore {
             state = LocalState(seed: Self.loadSeed())
             NoteDraftStore.resetAll()
             reflections.resetPreview()
+            sharedActivities.resetPreview()
             journal.resetPreview(people: state.seed.people, photos: state.seed.photos)
         }
         if arguments.contains("--snapshot") {

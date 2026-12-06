@@ -144,7 +144,7 @@ struct AddMediaSheet: View {
     private var cameraContent: some View {
         GeometryReader { geometry in
             ZStack {
-                CameraPreview(camera: camera).contentShape(Rectangle()).onTapGesture(count: 2) { flipCamera() }
+                CameraPreview(camera: camera, onFlip: flipCamera).contentShape(Rectangle())
                     .accessibilityAction(named: "Switch camera") { flipCamera() }
                 if let error = camera.error {
                     VStack(spacing: 18) {
@@ -164,12 +164,12 @@ struct AddMediaSheet: View {
                                 .font(.system(.subheadline, design: .monospaced).weight(.semibold))
                                 .foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 8)
                                 .background(.red, in: Capsule()).accessibilityIdentifier("camera-recording-state")
-                        }.padding(.top, 66)
+                        }.padding(.top, 66).allowsHitTesting(false)
                     }
                     Spacer(minLength: 0)
-                    cameraControls
-                }
+                }.allowsHitTesting(false)
             }.frame(width: geometry.size.width, height: geometry.size.height)
+                .overlay(alignment: .bottom) { cameraControls }
         }
     }
 
@@ -182,13 +182,19 @@ struct AddMediaSheet: View {
                 identifier: "camera-shutter", label: camera.isRecording ? "Stop video" : "Record video",
                 tap: { if camera.isRecording { cameraHold.cancel(); camera.stopRecording() } else { startVideo() } },
                 holdBegan: {
-                    _ = cameraHold.begin(preparing: false); holdZoomOrigin = camera.zoomFactor; startVideo()
+                    _ = cameraHold.begin(preparing: false)
+                    holdZoomOrigin = camera.zoomFactor
+                    if camera.isRecording { cameraHold.lock() } else { startVideo() }
                 },
                 holdEnded: { if cameraHold.release() { camera.stopRecording() } },
                 holdMoved: { camera.setZoomFactor(CaptureCamera.zoomForDrag($0, origin: holdZoomOrigin)) },
                 touchChanged: { shutterTouchActive = $0 },
-                holdCancelled: { cameraHold.cancel(); shutterTouchActive = false; camera.stopRecording() },
-                interactionActive: viewActive && scenePhase == .active)
+                holdCancelled: {
+                    let latched = cameraHold.locked
+                    cameraHold.cancel(); shutterTouchActive = false
+                    if !latched { camera.stopRecording() }
+                },
+                interactionActive: viewActive && scenePhase == .active, allowsRecordingHold: true)
                 .frame(width: 112, height: 112)
             Spacer(minLength: 0)
             Button { flipCamera() } label: {
@@ -221,7 +227,7 @@ struct AddMediaSheet: View {
                     audioTask = Task { await audio.record(); if !holdingAudio, audio.isRecording { audio.stopRecording() } }
                 },
                 holdEnded: { holdingAudio = false; audioTask?.cancel(); audio.stopRecording() },
-                interactionActive: viewActive && scenePhase == .active)
+                interactionActive: viewActive && scenePhase == .active, allowsRecordingHold: true)
                 .frame(width: 112, height: 112).padding(.bottom, 22)
         }
     }

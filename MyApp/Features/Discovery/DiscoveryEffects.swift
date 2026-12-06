@@ -64,6 +64,11 @@ enum DiscoveryAvatarCatalog {
               let names = try? JSONDecoder().decode([String].self, from: data) else { return [] }
         return names
     }()
+    static func name(seed: Int) -> String {
+        let path = filename(seed: seed) as NSString
+        let name = (path.lastPathComponent as NSString).deletingPathExtension
+        return name.isEmpty ? "Fox" : name.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " ").capitalized
+    }
     static func filename(seed: Int) -> String {
         guard !filenames.isEmpty else { return "" }
         let index = ((seed % filenames.count) + filenames.count) % filenames.count

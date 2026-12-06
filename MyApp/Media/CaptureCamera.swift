@@ -703,16 +703,23 @@ enum CaptureFailure: LocalizedError {
 
 struct CameraPreview: View {
     let camera: CaptureCamera
+    var onFlip: () -> Void = {}
+    private struct Identity: Hashable { let camera: ObjectIdentifier; let revision: Int }
     var body: some View {
-        CameraPreviewSurface(camera: camera).id(camera.previewRevision)
+        // A prepared camera replaces the sheet's initial State instance. A new
+        // owner needs its own coordinator, layers and gesture callbacks too.
+        CameraPreviewSurface(camera: camera, onFlip: onFlip)
+            .id(Identity(camera: ObjectIdentifier(camera), revision: camera.previewRevision))
     }
 }
 
 struct CameraPreviewSurface: UIViewRepresentable {
     let camera: CaptureCamera
+    var onFlip: () -> Void = {}
     func makeCoordinator() -> Coordinator { Coordinator(camera: camera) }
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView(revision: camera.previewRevision)
+        view.onFlip = onFlip
         view.zoomBegan = { camera.zoomFactor }
         view.zoomChanged = { camera.setZoomFactor($0) }
         context.coordinator.id = view.id
@@ -720,6 +727,9 @@ struct CameraPreviewSurface: UIViewRepresentable {
         return view
     }
     func updateUIView(_ view: PreviewView, context: Context) {
+        view.onFlip = onFlip
+        view.zoomBegan = { camera.zoomFactor }
+        view.zoomChanged = { camera.setZoomFactor($0) }
         camera.attachPreviews(back: view.back, front: view.front, id: view.id, revision: view.revision)
         view.primary = camera.position
         view.split = camera.dualEnabled
@@ -733,7 +743,7 @@ struct CameraPreviewSurface: UIViewRepresentable {
         var id: UUID?
         init(camera: CaptureCamera) { self.camera = camera }
     }
-    final class PreviewView: UIView {
+    final class PreviewView: UIView, UIGestureRecognizerDelegate {
         let id = UUID()
         let revision: Int
         let back = AVCaptureVideoPreviewLayer()
@@ -742,6 +752,7 @@ struct CameraPreviewSurface: UIViewRepresentable {
         var split = false
         var zoomBegan: (() -> CGFloat)?
         var zoomChanged: ((CGFloat) -> Void)?
+        var onFlip: (() -> Void)?
         private var pinchOrigin: CGFloat = 1
         private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
         init(frame: CGRect = .zero, revision: Int) {
@@ -751,8 +762,17 @@ struct CameraPreviewSurface: UIViewRepresentable {
             clipsToBounds = true
             [back, front].forEach { $0.videoGravity = .resizeAspectFill; layer.addSublayer($0) }
             isMultipleTouchEnabled = true
+            pinch.delegate = self
+            pinch.cancelsTouchesInView = false
             addGestureRecognizer(pinch)
+            let flip = UITapGestureRecognizer(target: self, action: #selector(doubleTapped))
+            flip.numberOfTapsRequired = 2
+            addGestureRecognizer(flip)
             accessibilityIdentifier = "camera-preview"
+        }
+        @objc private func doubleTapped() { onFlip?() }
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            gestureRecognizer === pinch || otherGestureRecognizer === pinch
         }
         @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
             if recognizer.state == .began { pinchOrigin = zoomBegan?() ?? 1 }

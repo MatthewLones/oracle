@@ -16,28 +16,30 @@ struct OracleProfileCard: View {
             VStack(alignment: .leading, spacing: 20) {
                 identity
                 contacts
-                actions
-            }.padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 285)
+                if isMe { actions }
+            }.padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: isMe ? 285 : 245)
                 .background(.white, in: RoundedRectangle(cornerRadius: 28))
                 .modifier(DiscoveryFlipFace(angle: showingStatistics ? 180 : 0)).accessibilityHidden(showingStatistics)
                 .allowsHitTesting(!showingStatistics)
             VStack(spacing: 22) {
                 statistic("Total recordings", value: String(recordings.count), identifier: "count")
                 statistic("Minutes recorded", value: (recordedSeconds / 60).formatted(.number.precision(.fractionLength(0...1))), identifier: "minutes")
-                statistic("Reflection streak", value: String(store.reflections.streak(for: person.id).count), identifier: "streak")
+                statistic("Reflection streak", value: String(store.reflections.profileStreak(for: person.id).count), identifier: "streak")
             }.padding(.horizontal, 24)
-                .padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 285)
+                .padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: isMe ? 285 : 245)
                 .background(.white, in: RoundedRectangle(cornerRadius: 28))
-                .modifier(DiscoveryFlipFace(angle: showingStatistics ? 180 : 0, back: true)).accessibilityHidden(!showingStatistics)
+                .modifier(DiscoveryFlipFace(angle: showingStatistics ? 180 : 0, back: true)).accessibilityHidden(!showingStatistics || !isMe)
                 .allowsHitTesting(showingStatistics)
-        }.frame(maxWidth: .infinity, minHeight: 285)
+        }.frame(maxWidth: .infinity, minHeight: isMe ? 285 : 245)
             .contentShape(RoundedRectangle(cornerRadius: 28))
             .shadow(color: .black.opacity(0.09), radius: 16, x: 0, y: 7)
             .padding(.horizontal, inset)
-            .onTapGesture { flipCard() }
+            .onTapGesture { if isMe { flipCard() } }
             .accessibilityElement(children: .contain).accessibilityIdentifier("profile.card")
             .accessibilityValue(showingStatistics ? "Statistics" : "Profile")
-            .accessibilityAction(named: showingStatistics ? "Show profile" : "Show statistics") { flipCard() }
+            .accessibilityActions {
+                if isMe { Button(showingStatistics ? "Show profile" : "Show statistics") { flipCard() } }
+            }
     }
     private func statistic(_ title: String, value: String, identifier: String) -> some View {
         HStack {
@@ -66,10 +68,11 @@ struct OracleProfileCard: View {
         }.padding(.horizontal, 20)
     }
     private var contacts: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            contact("Instagram", symbol: "camera", value: person.instagram, url: socialURL(person.instagram, base: "https://www.instagram.com/"))
-            contact("Snapchat", symbol: "bubble", value: person.snapchat, url: socialURL(person.snapchat, base: "https://www.snapchat.com/add/"))
-            contact("Phone number", symbol: "phone", value: person.phoneNumber, url: phoneURL)
+        let details = OraclePublicProfileData.contacts(for: person)
+        return VStack(alignment: .leading, spacing: 6) {
+            contact("Instagram", symbol: "camera", value: details.instagram, url: socialURL(details.instagram, base: "https://www.instagram.com/"))
+            contact("Snapchat", symbol: "bubble", value: details.snapchat, url: socialURL(details.snapchat, base: "https://www.snapchat.com/add/"))
+            contact("Phone number", symbol: "phone", value: details.phone, url: phoneURL)
         }.padding(.horizontal, 20)
     }
     private func contact(_ title: String, symbol: String, value: String?, url: URL?) -> some View {
@@ -88,7 +91,7 @@ struct OracleProfileCard: View {
         return URL(string: base)?.appendingPathComponent(name)
     }
     private var phoneURL: URL? {
-        guard let number = person.phoneNumber else { return nil }
+        let number = OraclePublicProfileData.contacts(for: person).phone
         let digits = number.filter { $0.isNumber || $0 == "+" }
         return digits.isEmpty ? nil : URL(string: "tel:\(digits)")
     }

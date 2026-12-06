@@ -5,8 +5,9 @@ import UIKit
     enum Kind: Int, Sendable { case tap, start, stop, success }
     private static let bank = OracleSoundBank()
     static func prepare() { bank.prepare() }
-    static func beginCalling() { bank.beginCalling() }
-    static func endCalling() { bank.endCalling() }
+    private(set) static var isCalling = false
+    static func beginCalling() { isCalling = true; bank.beginCalling() }
+    static func endCalling() { isCalling = false; bank.endCalling() }
     static func play(_ kind: Kind, haptics: Bool) {
         if haptics { UIImpactFeedbackGenerator(style: kind == .success ? .medium : .soft).impactOccurred(intensity: 0.7) }
         bank.play(kind)

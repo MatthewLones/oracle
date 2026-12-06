@@ -26,7 +26,7 @@ struct DiscoveryCardFlow: View {
             if let entry {
                 GeometryReader { geometry in
                     let available = geometry.size.height
-                    let height = max(500, min(560, available - 24))
+                    let height = max(500, available - 24)
                     if revealed || entry.revealed {
                         revealedCards(height: max(380, available - 84))
                     } else {
@@ -45,7 +45,7 @@ struct DiscoveryCardFlow: View {
                                     .padding(.horizontal, 20).padding(.top, 12)
                                 status(entry).padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 32)
                             }.frame(minHeight: available, alignment: .top)
-                        }.scrollIndicators(.hidden).accessibilityIdentifier("discovery.card.scroll")
+                        }.scrollIndicators(.visible).accessibilityIdentifier("discovery.card.scroll")
                     }
                 }
                 .onChange(of: entry.disposition) { _, disposition in
@@ -73,7 +73,7 @@ struct DiscoveryCardFlow: View {
 
     private func comparison(_ entry: DiscoveryEntry, height: CGFloat) -> some View {
         VStack(spacing: 18) {
-            DiscoveryComparisonCard(seed: entry.seed, approvedByMe: entry.approvedByMe, approvedByThem: entry.approvedByThem, personID: person.id)
+            DiscoveryComparisonCard(seed: entry.seed, approvedByMe: entry.approvedByMe, approvedByThem: entry.approvedByThem, personID: person.id, textViewportHeight: max(220, height - 300))
                 .modifier(DiscoveryCardTilt())
             if entry.isReady {
                 Button("Unwrap") {
@@ -133,7 +133,7 @@ struct DiscoveryCardFlow: View {
                 HStack(spacing: 12) {
                     Button("Decline") { model.decline(entryID) }
                         .buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.decline")
-                    Button("Approve") { model.approve(entryID); feedback += 1; if model.entry(entryID)?.isReady == true { flipToGift() } }
+                    Button("Approve") { model.approve(entryID); store.connectionPoke = ConnectionPoke(seed: entry.seed); feedback += 1; if model.entry(entryID)?.isReady == true { flipToGift() } }
                         .buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.approve")
                 }
             } else {
@@ -173,7 +173,7 @@ struct DiscoveryCardFlow: View {
             }.padding(.horizontal, 20)
         }
         .contentMargins(.vertical, 24, for: .scrollContent)
-        .scrollIndicators(.hidden).accessibilityIdentifier("discovery.card.scroll")
+        .scrollIndicators(.visible).accessibilityIdentifier("discovery.card.scroll")
     }
 
 }
@@ -183,7 +183,7 @@ struct DiscoveryProfileCard: View {
     var onMessage: (Person) -> Void = { _ in }
     @Environment(AppStore.self) private var store
     @State private var seconds = 0.0
-    private var recordings: [JournalPhoto] { store.photos(for: person.id).filter { $0.kind != .photo } }
+    private var recordings: [JournalPhoto] { person.id == store.me.id ? store.photos(for: person.id).filter { $0.kind != .photo } : [] }
     var body: some View {
         OracleProfileCard(person: person, recordings: recordings, recordedSeconds: seconds, inset: 0)
             .accessibilityIdentifier("discovery.profile")

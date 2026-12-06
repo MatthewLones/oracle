@@ -4,6 +4,20 @@ import XCTest
 
 @MainActor
 final class CaptureTouchTests: XCTestCase {
+    func testAnAlreadyRecordingShutterCanAcquireAHeldZoomGesture() {
+        let shutter = CaptureShutter.ShutterControl()
+        shutter.recording = true; shutter.allowsRecordingHold = true
+        var began = 0, ended = 0, taps = 0
+        var movement: CGFloat = 0
+        shutter.holdBegan = { began += 1 }; shutter.holdEnded = { ended += 1 }
+        shutter.holdMoved = { movement = $0 }; shutter.tap = { taps += 1 }
+        shutter.begin(at: CGPoint(x: 50, y: 700)); shutter.beginHold()
+        shutter.move(to: CGPoint(x: 50, y: 560)); shutter.finish(inside: false, cancelled: false)
+        XCTAssertEqual(began, 1); XCTAssertEqual(ended, 1); XCTAssertEqual(taps, 0); XCTAssertEqual(movement, 140)
+        shutter.begin(at: .zero); shutter.finish(inside: true, cancelled: false)
+        XCTAssertEqual(taps, 1, "A quick second tap still stops the latched recording.")
+    }
+
     func testHoldKeepsMovingOutsideShutterAndEndsOnlyOnce() {
         let shutter = CaptureShutter.ShutterControl(frame: CGRect(x: 0, y: 0, width: 112, height: 112))
         var starts = 0, ends = 0, taps = 0

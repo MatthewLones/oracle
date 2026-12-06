@@ -18,12 +18,14 @@ struct CaptureShutter: UIViewRepresentable {
     var touchChanged: (Bool) -> Void = { _ in }
     var holdCancelled: (() -> Void)? = nil
     var interactionActive = true
+    var allowsRecordingHold = false
     @Environment(\.colorScheme) private var colorScheme
 
     func makeUIView(context: Context) -> ShutterControl { ShutterControl() }
     func updateUIView(_ view: ShutterControl, context: Context) {
         view.style = style
         view.recording = recording
+        view.allowsRecordingHold = allowsRecordingHold
         view.admitsTouches = enabled && interactionActive
         view.ink = style == .audio ? (colorScheme == .dark ? .white : .black) : .white
         view.accessibilityIdentifier = identifier
@@ -47,6 +49,7 @@ struct CaptureShutter: UIViewRepresentable {
     final class ShutterControl: UIControl {
         var style: Style = .video
         var recording = false
+        var allowsRecordingHold = false
         var admitsTouches = true
         var ink = UIColor.white
         var tap: (() -> Void)?
@@ -110,13 +113,13 @@ struct CaptureShutter: UIViewRepresentable {
             UIView.animate(withDuration: 0.1, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
                 self.transform = CGAffineTransform(scaleX: 0.94, y: 0.94)
             }
-            guard !recording else { return }
+            guard !recording || allowsRecordingHold else { return }
             let pending = DispatchWorkItem { [weak self] in self?.beginHold() }
             pendingHold = pending
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: pending)
         }
         func beginHold() {
-            guard ownsTouch, !beganRecording, !holding else { return }
+            guard ownsTouch, (!beganRecording || allowsRecordingHold), !holding else { return }
             pendingHold?.cancel(); pendingHold = nil
             holding = true
             holdBegan?()
