@@ -130,4 +130,76 @@ import XCTest
             XCTAssertFalse(subviews(UIScrollView.self, in: view).isEmpty)
         }
     }
+
+    func testOracleHomeAndDiscoverHaveSeparateSurfaces() async throws {
+        let store = isolatedStore()
+        let model = DiscoveryModel(demoMode: true)
+        try await render(HomeView(model: model).environment(store), name: "Oracle phone Home") { view in
+            XCTAssertGreaterThan(view.bounds.height, 500)
+        }
+        try await render(FriendsDiscoveryView(model: model).environment(store), name: "Oracle phone Discover") { view in
+            let scroll = try XCTUnwrap(subviews(UIScrollView.self, in: view).first)
+            XCTAssertLessThan(scroll.contentSize.height, view.bounds.height * 1.2)
+        }
+    }
+
+    func testOracleProfilesRenderForEveryBundledAccount() async throws {
+        let store = isolatedStore()
+        for person in store.people {
+            XCTAssertTrue(store.switchAccount(to: person.id))
+            try await render(ProfileView(personID: person.id).environment(store), name: "Oracle phone profile \(person.id)") { view in
+                XCTAssertFalse(subviews(UIScrollView.self, in: view).isEmpty)
+                XCTAssertEqual(store.me.id, person.id)
+            }
+        }
+    }
+
+    func testOracleDailyProfileScrollsThroughAllRecordingHistory() async throws {
+        let store = isolatedStore()
+        let original = try XCTUnwrap(store.state.seed.photos.first { $0.kind == .video })
+        for offset in 1...45 {
+            let date = try XCTUnwrap(JournalCalendar.calendar.date(byAdding: .day, value: -offset, to: store.displayDate))
+            _ = store.addMedia(filename: original.filename, kind: .video, date: date)
+        }
+        try await render(ProfileView(personID: store.me.id).environment(store), name: "Oracle phone daily history top") { view in
+            let scroll = try XCTUnwrap(subviews(UIScrollView.self, in: view)
+                .first { $0.contentSize.height > $0.bounds.height * 2 })
+            let initial = scroll.contentOffset.y
+            scroll.setContentOffset(CGPoint(x: 0, y: initial + 1400), animated: false)
+            try await Task.sleep(for: .milliseconds(600))
+            XCTAssertGreaterThan(scroll.contentOffset.y, initial + 1000)
+            capture(view, name: "Oracle phone daily history scrolled")
+        }
+    }
+
+
+    func testOracleVideoCaptureSavesImmediatelyOnPhoneUsingIsolatedJournal() async throws {
+        let store = isolatedStore()
+        let originalIDs = Set(store.state.seed.photos.map(\.id))
+        var saved = false
+        defer {
+            for post in store.state.seed.photos where !originalIDs.contains(post.id) {
+                if let url = MediaLibrary.shared.url(for: post.filename) { try? FileManager.default.removeItem(at: url) }
+            }
+        }
+        try await render(AddMediaSheet(date: store.displayDate, onSaved: { saved = true }).environment(store),
+                         name: "Oracle phone video capture") { view in
+            let shutter = try XCTUnwrap(subviews(CaptureShutter.ShutterControl.self, in: view)
+                .first { $0.accessibilityIdentifier == "camera-shutter" })
+            for _ in 0..<60 where !shutter.admitsTouches { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertTrue(shutter.admitsTouches)
+            XCTAssertTrue(shutter.accessibilityActivate())
+            for _ in 0..<30 where !shutter.recording { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertTrue(shutter.recording)
+            try await Task.sleep(for: .milliseconds(1200))
+            XCTAssertTrue(shutter.accessibilityActivate())
+            for _ in 0..<60 where !saved { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertTrue(saved)
+            let added = store.state.seed.photos.filter { !originalIDs.contains($0.id) }
+            XCTAssertEqual(added.count, 1)
+            XCTAssertEqual(added.first?.kind, .video)
+            XCTAssertTrue(store.state.tribe.drafts.isEmpty)
+        }
+    }
+
 }

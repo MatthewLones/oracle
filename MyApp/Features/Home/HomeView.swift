@@ -2,213 +2,57 @@ import SwiftUI
 import UIKit
 
 struct HomeView: View {
+    var model = DiscoveryModel()
+    var onMessage: (Person) -> Void = { _ in }
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var reels = ReelPlaybackPool()
-    @State private var playbackPostID: String?
-    @State private var selectedDates: [String: Date] = [:]
-    @State private var visiblePostID: String?
-    @State private var previewDate: Date?
-    @State private var choosingDate = false
-    @State private var pickerDate = Date()
-    @State private var dayTick = 0
     @State private var visible = false
-    @State private var focusTarget: String?
-    @State private var focusRevision = 0
-    @State private var verticalPhase: ScrollPhase = .idle
-    @State private var wallDate = Date()
-    @State private var recordingReflection = false
-    @State private var showingQuestions = false
-
-    private var calendar: Calendar { JournalCalendar.calendar }
-    private var today: Date { calendar.startOfDay(for: store.displayDate) }
-    private var items: [HomeFeedItem] { store.homeFeed(selectedDates: selectedDates) }
-    private var focused: HomeFeedItem? { items.first { $0.id == (focusTarget ?? visiblePostID) } ?? items.first }
-    private var gateDate: Date {
-        #if DEBUG
-        // Historical fixture days are confined to an explicitly launched Debug demo.
-        if ProcessInfo.processInfo.arguments.contains("--snapshot") { return store.displayDate }
-        #endif
-        return wallDate
-    }
-    private var feedLocked: Bool { !store.hasDailyReflection(on: gateDate) }
-    private var feedCanPlay: Bool { !feedLocked && !choosingDate && !recordingReflection && !showingQuestions }
-    private var headingDate: Date { feedLocked ? gateDate : previewDate ?? focused?.date ?? today }
-    private var videoURLs: [URL] { items.compactMap { item in
-        guard let photo = item.photo, photo.kind == .video else { return nil }
-        return MediaLibrary.shared.url(for: photo.filename)
-    } }
-    private var focusedVideoURL: URL? { focused?.photo.flatMap { $0.kind == .video ? MediaLibrary.shared.url(for: $0.filename) : nil } }
-    // Visibility callbacks can arrive after a same-position day replacement.
-    // Once scrolling settles, its final anchor is the source of playback truth.
-    private var activePostID: String? { verticalPhase == .idle ? (focusTarget ?? visiblePostID) : playbackPostID }
-    private var playbackDiagnostics: String {
-        #if DEBUG
-        return "visible=\(visible); capture=\(store.isCapturingMedia); allowed=\(feedCanPlay); active=\(activePostID ?? "nil"); settled=\(visiblePostID ?? "nil"); focused=\(focused?.id ?? "nil"); phase=\(String(describing: verticalPhase))"
-        #else
-        return ""
-        #endif
-    }
-    private var warmSignature: String { "\(visible)|\(scenePhase == .active)|\(store.isCapturingMedia)|\(feedCanPlay)|\(focused?.id ?? "")|" + videoURLs.map(\.absoluteString).joined(separator: "|") }
-
+    @State private var entering = false
+    @State private var showingOracle = false
+    @State private var activationFeedback = 0
+    @State private var openingTask: Task<Void, Never>?
+    @State private var pendingMessage: Person?
 
     var body: some View {
-        VStack(spacing: 0) {
-            heading
-            ZStack {
-                feedContent
-                    .blur(radius: feedLocked ? 20 : 0)
-                    .allowsHitTesting(!feedLocked).accessibilityHidden(feedLocked)
-                if feedLocked {
-                    DailyReflectionGate { recordingReflection = true }
-                        .transition(.opacity)
-                }
+        GeometryReader { geometry in
+            let diameter = max(1, min(292, geometry.size.width - 48, geometry.size.height - 48))
+            Button { enterOracle() } label: {
+                CrystalDropView(phase: entering ? .entering : .thinking,
+                               visible: visible && scenePhase == .active && !showingOracle)
+                    .frame(width: diameter, height: diameter)
+                    .scaleEffect(entering && !reduceMotion ? 4.8 : 1)
+                    .opacity(entering ? 0 : 1)
+                    .blur(radius: entering && !reduceMotion ? 12 : 0)
+                    .animation(reduceMotion ? .easeOut(duration: 0.15) : .timingCurve(0.25, 0.05, 0.35, 1, duration: 0.58), value: entering)
+                    .contentShape(Circle())
+            }.buttonStyle(.plain).accessibilityLabel("Open Oracle")
+                .accessibilityIdentifier("discovery.start")
+                .accessibilityValue(entering ? "Entering" : "Thinking")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.background(JournalStyle.background).clipped()
+            .onAppear { visible = true }
+            .onDisappear { visible = false; openingTask?.cancel(); entering = false }
+            .sheet(isPresented: $showingOracle, onDismiss: {
+                entering = false
+                model.replenishDemoConnections()
+                if let person = pendingMessage { pendingMessage = nil; onMessage(person) }
+            }) {
+                OracleDrawer(model: model) { person in pendingMessage = person; showingOracle = false }.journalSheet()
             }
-        }
-        .background(JournalStyle.background)
-        .onAppear {
-            visible = true
-            if visiblePostID == nil { visiblePostID = items.first?.id }
-            playbackPostID = visiblePostID
-            if !feedLocked { reels.beginSession() }
-        }
-        .onDisappear { visible = false; reels.suspendAll() }
-        .task(id: warmSignature) {
-            guard visible, scenePhase == .active, !store.isCapturingMedia, feedCanPlay else { reels.suspendAll(); return }
-            reels.beginSession()
-            await reels.updateWindow(orderedURLs: videoURLs, focused: focusedVideoURL)
-        }
-        .onChange(of: store.state.seed.photos) { _, _ in
-            if !items.contains(where: { $0.id == visiblePostID }) { visiblePostID = items.first?.id }
-        }
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
-            while !Task.isCancelled {
-                wallDate = Date()
-                let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: wallDate)) ?? wallDate.addingTimeInterval(60)
-                do { try await Task.sleep(for: .seconds(min(60, max(0.2, nextDay.timeIntervalSinceNow + 0.1)))) }
-                catch { return }
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in wallDate = Date() }
-        .sheet(isPresented: $recordingReflection) {
-            AddMediaSheet(date: gateDate, initialPurpose: .dailyReflection).journalSheet()
-        }
-        .sheet(isPresented: $showingQuestions) { QuestionMasterDrawer().journalSheet() }
-        .sheet(isPresented: $choosingDate) {
-            DatePicker("Date", selection: $pickerDate, in: ...today, displayedComponents: .date)
-                .datePickerStyle(.graphical).labelsHidden().padding(16)
-                .accessibilityIdentifier("home-calendar")
-                .onChange(of: pickerDate) { _, date in
-                    if let personID = focused?.personID { select(date, for: personID) }
-                    choosingDate = false
-                }
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
-                .presentationBackground(JournalStyle.background)
-        }
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: dayTick) { _, _ in store.state.hapticsEnabled }
+            .sensoryFeedback(.impact(weight: .medium), trigger: activationFeedback) { _, _ in store.state.hapticsEnabled }
     }
 
-    private var feedContent: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                LazyVStack(spacing: 0) {
-                    ForEach(items) { item in
-                        GeometryReader { geometry in
-                            if let event = item.event {
-                                EventFeedCard(event: event).frame(width: geometry.size.width, height: geometry.size.height)
-                            } else {
-                                HomePostPage(item: item, pageSize: geometry.size,
-                                    active: feedCanPlay && visible && scenePhase == .active && activePostID == item.id,
-                                    reels: reels,
-                                    onPreviewDate: { previewDate = $0 },
-                                    onSelectDate: { select($0, for: item.personID) })
-                            }
-                        }
-                        .containerRelativeFrame(.vertical, alignment: .top)
-                        .id(item.id)
-                    }
-                }.scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
-            .scrollPosition(id: $visiblePostID, anchor: .top)
-            .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.6) { ids in
-                // Keep only the majority-visible page audible, including mid-drag.
-                guard focusTarget == nil, ids.count == 1, let id = ids.first, items.contains(where: { $0.id == id }) else { return }
-                playbackPostID = id
-            }
-            .scrollIndicators(.hidden)
-            .accessibilityIdentifier("home-feed").accessibilityValue(playbackDiagnostics)
-            .refreshable { await store.refresh() }
-            .onChange(of: visiblePostID) { _, id in
-                previewDate = nil
-                if verticalPhase == .idle { playbackPostID = id }
-            }
-            .onScrollPhaseChange { _, phase in
-                verticalPhase = phase
-                if phase == .tracking || phase == .interacting { focusTarget = nil }
-                if phase == .idle { playbackPostID = visiblePostID }
-            }
-            .onChange(of: focusRevision) { _, _ in
-                guard let target = focusTarget else { return }
-                let revision = focusRevision
-                // Replaced posts must be laid out before restoring their anchor.
-                Task { @MainActor in
-                    await Task.yield()
-                    guard focusRevision == revision, focusTarget == target else { return }
-                    proxy.scrollTo(target, anchor: .top)
-                    visiblePostID = target
-                    playbackPostID = target
-                    focusTarget = nil
-                }
-            }
+    private func enterOracle() {
+        guard !entering else { return }
+        entering = true; activationFeedback += 1
+        openingTask?.cancel()
+        openingTask = Task { @MainActor in
+            do { try await Task.sleep(for: .milliseconds(reduceMotion ? 120 : 460)); try Task.checkCancellation() }
+            catch { entering = false; return }
+            model.prepareOracleForOpening()
+            showingOracle = true
         }
-    }
-
-    private var heading: some View {
-        HStack {
-            Menu {
-                Button("Today") { if let id = focused?.personID { select(today, for: id) } }
-                Button("Yesterday") {
-                    if let id = focused?.personID, let date = calendar.date(byAdding: .day, value: -1, to: today) { select(date, for: id) }
-                }
-                Button("Choose a Date") { pickerDate = headingDate; choosingDate = true }
-            } label: {
-                Text(headingDate.formatted(.dateTime.month(.abbreviated).day()))
-                    .font(JournalStyle.heading()).tracking(-1.5)
-                    .lineLimit(1).minimumScaleFactor(0.65)
-                    .contentTransition(.numericText(value: -headingDate.timeIntervalSinceReferenceDate))
-                    .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.08), value: headingDate)
-            }.buttonStyle(.plain).fixedSize(horizontal: true, vertical: false)
-                .accessibilityLabel(headingDate.formatted(.dateTime.month(.abbreviated).day()))
-                .accessibilityHint("Choose a day for this person")
-                .accessibilityIdentifier("home-date").accessibilityAddTraits(.isHeader)
-                .disabled(feedLocked)
-            Spacer()
-            Button { showingQuestions = true } label: {
-                Image(systemName: "questionmark.bubble").font(.system(size: 20, weight: .regular))
-                    .frame(width: 42, height: 42).background(JournalStyle.field, in: Circle())
-            }.buttonStyle(.plain).accessibilityLabel("Question Master").accessibilityIdentifier("home.questions")
-        }.padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 18)
-    }
-
-    private func select(_ date: Date, for personID: String) {
-        let day = min(today, calendar.startOfDay(for: date))
-        guard selectedDates[personID] != day || focused?.date != day else { previewDate = nil; return }
-        // Replace only this author's daily posts and retain a stable vertical
-        // anchor. No date change can replace another author's feed content.
-        var transaction = Transaction(); transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            selectedDates[personID] = day
-            let target = items.first { $0.personID == personID && $0.event == nil }?.id
-            focusTarget = target
-            visiblePostID = target
-            playbackPostID = target
-            focusRevision += 1
-            previewDate = nil
-        }
-        dayTick += 1
     }
 }
 

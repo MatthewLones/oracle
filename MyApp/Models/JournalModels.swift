@@ -7,9 +7,18 @@ struct Person: Codable, Identifiable, Hashable {
     var avatar: String
     var homebase: String
     var age: Int? = nil
+    var instagram: String? = nil
+    var snapchat: String? = nil
+    var phoneNumber: String? = nil
     var initials: String {
         name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()
     }
+}
+
+struct RecordingDay: Identifiable {
+    let date: Date
+    let recordings: [JournalPhoto]
+    var id: Date { date }
 }
 
 enum MediaKind: String, Codable {

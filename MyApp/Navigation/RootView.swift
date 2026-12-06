@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 enum AppTab: String, CaseIterable {
-    case home = "Home", messages = "Messages", capture = "Add media", friends = "Tribe", profile = "Profile"
+    case home = "Home", friends = "Discover", capture = "Record", messages = "Messages", profile = "Profile"
     var symbol: String {
         switch self {
         case .home: "house"
@@ -16,13 +16,32 @@ enum AppTab: String, CaseIterable {
 
 struct RootView: View {
     @Environment(AppStore.self) private var store
+    @State private var selected: AppTab = .home
+
+    var body: some View {
+        AccountRootView(accountID: store.me.id, selected: $selected).id(store.me.id)
+            .onChange(of: store.me.id) { _, _ in selected = .profile }
+    }
+}
+
+private struct AccountRootView: View {
+    let accountID: String
+    @Binding var selected: AppTab
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selected: AppTab = .home
+    @State private var discovery: DiscoveryModel
     @State private var linkedPerson: Person?
     @State private var addingMedia = false
     @State private var conversationPerson: Person?
     @State private var keyboardVisible = false
+
+    init(accountID: String, selected: Binding<AppTab>) {
+        self.accountID = accountID
+        _selected = selected
+        _discovery = State(initialValue: DiscoveryModel(persistenceURL: DiscoveryModel.persistenceURL(for: accountID),
+                                                       resetsWithDemo: true, demoMode: true))
+    }
 
     var body: some View {
         @Bindable var store = store
@@ -31,14 +50,11 @@ struct RootView: View {
                 // Hide the system bar from each tab so switching tabs cannot reveal it above AppTabBar.
                 Tab("Home", systemImage: "house", value: AppTab.home) {
                     NavigationStack {
-                        HomeView().toolbar(.hidden, for: .navigationBar)
+                        HomeView(model: discovery, onMessage: openConversation).toolbar(.hidden, for: .navigationBar)
                     }.toolbarVisibility(.hidden, for: .tabBar)
                 }
-                Tab("Tribe and Discovery", systemImage: "person.2", value: AppTab.friends) {
-                    FriendsDiscoveryView(onMessage: { person in
-                        conversationPerson = person
-                        selected = .messages
-                    }).toolbarVisibility(.hidden, for: .tabBar)
+                Tab("Discover", systemImage: "person.2", value: AppTab.friends) {
+                    FriendsDiscoveryView(model: discovery, onMessage: openConversation).toolbarVisibility(.hidden, for: .tabBar)
                 }
                 Tab("Messages", systemImage: "bubble.left", value: AppTab.messages) {
                     NavigationStack {
@@ -91,13 +107,18 @@ struct RootView: View {
         }
         .sensoryFeedback(.selection, trigger: selected) { _, _ in store.state.hapticsEnabled }
         .sheet(isPresented: $addingMedia) {
-            AddMediaSheet(date: store.displayDate).journalSheet()
+            AddMediaSheet(date: store.displayDate, onSaved: { selected = .profile }).journalSheet()
         }
         .alert("Couldn't save changes", isPresented: Binding(
             get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
         )) { Button("OK") { store.errorMessage = nil } } message: {
             Text(store.errorMessage ?? "")
         }
+    }
+
+    private func openConversation(_ person: Person) {
+        conversationPerson = person
+        selected = .messages
     }
 }
 
@@ -123,7 +144,7 @@ private struct AppTabBar: View {
                         .foregroundStyle(selection == tab ? Color.primary : Color.secondary)
                         .frame(maxWidth: .infinity).frame(height: 49)
                         .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel(tab == .friends ? "Tribe and Discovery" : tab.rawValue)
+                }.buttonStyle(.plain).accessibilityLabel(tab.rawValue)
                     .accessibilityIdentifier(tab == .capture ? "tab.capture" : tab == .friends ? "tab.friends" : "tab.\(tab.rawValue.lowercased())")
                     .accessibilityAddTraits(selection == tab ? .isSelected : [])
             }

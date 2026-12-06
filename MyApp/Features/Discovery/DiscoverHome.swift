@@ -1,81 +1,23 @@
 import SwiftUI
 
 struct DiscoverHome: View {
-    var isOraclePresented = false
     let model: DiscoveryModel
     let pilePresentation: DiscoveryPilePresentation
     let open: (DiscoveryDrawer) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var settledPage: String? = "overview"
-    @State private var orbVisible = false
-    @State private var orbOnscreen = false
-    @State private var orbPhase = CrystalDropPhase.idle
-    @State private var entering = false
-    @Environment(AppStore.self) private var store
-    @State private var activationFeedback = 0
     @State private var openingTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geometry in
             ScrollView(.vertical) {
-                VStack(spacing: 0) {
-                    VStack(spacing: 12) {
-                        pile(title: "Found You", kind: .incoming) { present(.incoming) }
-                        pile(title: "Waiting On", kind: .outgoing) { present(.outgoing) }
-                    }.padding(.horizontal, 22).padding(.vertical, 16)
-                        .frame(minHeight: geometry.size.height).id("overview")
-                    oracleEntry.frame(height: max(360, geometry.size.height)).id("oracle")
-                        .onScrollVisibilityChange(threshold: 0.55) { orbVisible = $0 }
-                        .onScrollVisibilityChange(threshold: 0.01) { orbOnscreen = $0 }
-                }.scrollTargetLayout()
-            }.scrollIndicators(.hidden)
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $settledPage)
-                .scrollDisabled(entering)
-                .onChange(of: orbVisible) { _, visible in
-                    orbPhase = visible ? .thinking : .idle
-                }
-                .onChange(of: isOraclePresented) { _, presented in
-                    if !presented { entering = false; orbPhase = orbVisible ? .thinking : .idle }
-                }
-                .sensoryFeedback(.impact(weight: .medium), trigger: activationFeedback) { _, _ in store.state.hapticsEnabled }
-                .accessibilityIdentifier("discovery.home.scroll")
+                VStack(spacing: 12) {
+                    pile(title: "Found You", kind: .incoming) { present(.incoming) }
+                    pile(title: "Waiting On", kind: .outgoing) { present(.outgoing) }
+                }.padding(.horizontal, 22).padding(.vertical, 16)
+                    .frame(minHeight: geometry.size.height)
+            }.scrollIndicators(.hidden).accessibilityIdentifier("discovery.home.scroll")
                 .onAppear { model.replenishDemoConnections() }
-                .onDisappear {
-                    openingTask?.cancel()
-                    pilePresentation.cancelPendingLaunch()
-                }
-        }
-    }
-
-    private var oracleEntry: some View {
-        VStack(spacing: 24) {
-            Spacer(minLength: 12)
-            Button { enterOracle() } label: {
-                CrystalDropView(phase: orbPhase, visible: orbOnscreen && !isOraclePresented)
-                    .frame(width: 292, height: 292)
-                    .scaleEffect(entering && !reduceMotion ? 4.8 : 1)
-                    .opacity(entering ? 0 : 1)
-                    .blur(radius: entering && !reduceMotion ? 12 : 0)
-                    .animation(reduceMotion ? .easeOut(duration: 0.15) : .timingCurve(0.25, 0.05, 0.35, 1, duration: 0.58), value: entering)
-                    .contentShape(Circle())
-            }.buttonStyle(.plain).accessibilityLabel("Open Oracle")
-                .accessibilityHint("Speak or type a query to find connections")
-                .accessibilityIdentifier("discovery.start")
-                .accessibilityValue(entering ? "Entering" : orbPhase == .thinking ? "Thinking" : "Idle")
-            Spacer(minLength: 12)
-            if let error = model.persistenceError { Text(error).font(.footnote).foregroundStyle(.secondary) }
-        }.padding(24).frame(maxWidth: .infinity)
-    }
-
-    private func enterOracle() {
-        guard !entering else { return }
-        entering = true; orbPhase = .entering; activationFeedback += 1
-        openingTask?.cancel()
-        openingTask = Task { @MainActor in
-            do { try await Task.sleep(for: .milliseconds(reduceMotion ? 120 : 460)); try Task.checkCancellation() }
-            catch { entering = false; return }
-            present(.search)
+                .onDisappear { openingTask?.cancel(); pilePresentation.cancelPendingLaunch() }
         }
     }
 

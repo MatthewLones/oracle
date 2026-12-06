@@ -171,6 +171,12 @@ final class DiscoveryModel {
             .appending(path: "discovery-v1.json")
     }
 
+    static func persistenceURL(for accountID: String) -> URL {
+        if accountID == AppStore.loadSeed().currentUserID { return defaultPersistenceURL }
+        let key = accountID.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? accountID
+        return defaultPersistenceURL.deletingLastPathComponent().appending(path: "discovery-\(key).json")
+    }
+
     nonisolated static var seedEntries: [DiscoveryEntry] {
         (0..<8).map { index in
             let outgoing = index < 4

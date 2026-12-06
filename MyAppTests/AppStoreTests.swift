@@ -265,3 +265,126 @@ final class AppStoreTests: XCTestCase {
     }
 }
 
+
+@MainActor
+final class OracleProfileTests: XCTestCase {
+    private func store() -> AppStore {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return AppStore(persistenceURL: folder.appending(path: "state.json"), seed: AppStore.loadSeed())
+    }
+
+    func testLegacyProfilesDecodeWithoutContacts() throws {
+        let data = Data(#"{"id":"a","name":"A","username":"a","avatar":"","homebase":""}"#.utf8)
+        let person = try JSONDecoder().decode(Person.self, from: data)
+        XCTAssertNil(person.instagram)
+        XCTAssertNil(person.snapchat)
+        XCTAssertNil(person.phoneNumber)
+    }
+
+    func testContactsAndAccountSelectionPersistWithoutChangingOtherPeopleOrMedia() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "state.json")
+        let store = AppStore(persistenceURL: url, seed: AppStore.loadSeed())
+        let photos = store.state.seed.photos
+        let messages = store.state.seed.messages
+        XCTAssertTrue(store.updateProfileContacts(instagram: " @evan ", snapchat: " evan-snap ", phoneNumber: " +1 555 0100 "))
+        XCTAssertTrue(store.switchAccount(to: "matt"))
+        XCTAssertEqual(store.me.id, "matt")
+        XCTAssertNil(store.me.instagram)
+        XCTAssertTrue(store.updateProfileContacts(instagram: "matt-ig", snapchat: "", phoneNumber: "5550101"))
+        XCTAssertFalse(store.switchAccount(to: "missing"))
+        XCTAssertEqual(store.me.id, "matt")
+        XCTAssertEqual(store.state.seed.photos, photos)
+        XCTAssertEqual(store.state.seed.messages, messages)
+        XCTAssertFalse(store.friends.contains { $0.id == store.me.id })
+        XCTAssertTrue(store.switchAccount(to: "evan"))
+        XCTAssertEqual(store.me.instagram, "@evan")
+        XCTAssertEqual(store.me.snapchat, "evan-snap")
+        XCTAssertEqual(store.me.phoneNumber, "+1 555 0100")
+        XCTAssertTrue(store.switchAccount(to: "matt"))
+        let restored = AppStore(persistenceURL: url, seed: AppStore.loadSeed())
+        XCTAssertEqual(restored.me.id, "matt")
+        XCTAssertEqual(restored.me.instagram, "matt-ig")
+        XCTAssertNil(restored.me.snapchat)
+    }
+
+    func testDailyRowsExcludePhotosRetainThemOnDiskAndHaveNoHistoryLimit() throws {
+        let store = store()
+        store.state.seed.photos = []
+        let dates = (0..<45).map { JournalCalendar.calendar.date(byAdding: .day, value: -$0, to: store.displayDate)! }
+        for (index, date) in dates.enumerated() {
+            _ = store.addMedia(filename: "video-\(index).mp4", kind: .video, date: date)
+        }
+        _ = store.addMedia(filename: "audio.m4a", kind: .audio, date: dates[1])
+        _ = store.addMedia(filename: "legacy.jpg", kind: .photo, date: dates[0])
+        let days = store.recordingDays(for: store.me.id)
+        XCTAssertEqual(days.count, 45)
+        XCTAssertEqual(days[1].recordings.count, 2)
+        XCTAssertTrue(days.allSatisfy { $0.recordings.allSatisfy { $0.kind != .photo } })
+        XCTAssertEqual(store.state.seed.photos.count, 47)
+        XCTAssertEqual(days.map(\.date), days.map(\.date).sorted(by: >))
+        store.state.seed.photos = []
+        XCTAssertEqual(store.recordingDays(for: store.me.id).count, 1, "Today still needs an add tile.")
+        XCTAssertTrue(store.recordingDays(for: "matt").isEmpty)
+    }
+
+    func testImmediateAudioSaveIsPrivateIdempotentAndOwnedBySelectedAccount() throws {
+        let store = store()
+        let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".m4a")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        var file: AVAudioFile? = try AVAudioFile(forWriting: temporary, settings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1
+        ])
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file!.processingFormat, frameCapacity: 4_410))
+        buffer.frameLength = 4_410
+        if let samples = buffer.floatChannelData?[0] {
+            for index in 0..<4_410 { samples[index] = sin(Float(index) * 0.06) * 0.1 }
+        }
+        try file?.write(from: buffer)
+        file = nil
+        let filename = try MediaLibrary.shared.storeAudio(temporary)
+        let imported = try XCTUnwrap(MediaLibrary.shared.url(for: filename))
+        defer { try? FileManager.default.removeItem(at: imported) }
+        let date = store.displayDate
+        let media = PublicationMedia(filename: filename, kind: .audio, date: date)
+        XCTAssertTrue(store.switchAccount(to: "matt"))
+        XCTAssertTrue(store.saveRecording(media, id: "oracle-test"))
+        XCTAssertTrue(store.saveRecording(media, id: "oracle-test"))
+        let id = "publication-oracle-test-0"
+        XCTAssertEqual(store.state.seed.photos.filter { $0.id == id }.count, 1)
+        XCTAssertEqual(store.photo(id)?.ownerID, "matt")
+        XCTAssertEqual(store.photo(id)?.date, date)
+        XCTAssertTrue(store.postContext(for: id)?.audience.isPrivate == true)
+        XCTAssertFalse(store.postContext(for: id)?.includeInBook ?? true)
+        XCTAssertTrue(store.state.tribe.drafts.isEmpty)
+        XCTAssertTrue(store.switchAccount(to: "evan"))
+        XCTAssertNil(store.photo(id))
+        XCTAssertFalse(store.saveRecording(media, id: "oracle-test"))
+        XCTAssertTrue(store.switchAccount(to: "matt"))
+        XCTAssertNotNil(store.photo(id))
+        XCTAssertFalse(store.saveRecording(PublicationMedia(filename: filename, kind: .photo, date: date), id: "photo"))
+    }
+
+    func testFailedPersistenceDoesNotSwitchAccountOrPartiallyChangeContacts() throws {
+        let blocked = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try Data("file".utf8).write(to: blocked)
+        defer { try? FileManager.default.removeItem(at: blocked) }
+        let store = AppStore(persistenceURL: blocked.appending(path: "state.json"), seed: AppStore.loadSeed())
+        XCTAssertFalse(store.switchAccount(to: "matt"))
+        XCTAssertEqual(store.me.id, "evan")
+        XCTAssertFalse(store.updateProfileContacts(instagram: "unsaved", snapchat: "", phoneNumber: ""))
+        XCTAssertNil(store.me.instagram)
+        XCTAssertNotNil(store.errorMessage)
+    }
+
+    func testDurationsUseMinutesAndSecondsWithoutInventingUnknownValues() {
+        XCTAssertEqual(RecordingDuration.label(79.8), "01:19")
+        XCTAssertEqual(RecordingDuration.label(3600), "60:00")
+        XCTAssertEqual(RecordingDuration.label(0), "00:00")
+        XCTAssertEqual(RecordingDuration.label(nil), "--:--")
+        XCTAssertEqual(RecordingDuration.label(.infinity), "--:--")
+        XCTAssertEqual(RecordingDuration.label(-1), "--:--")
+    }
+}

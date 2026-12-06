@@ -10,6 +10,7 @@ struct SettingsSheet: View {
     @State private var recaps = false
 
     @State private var privacy = false
+    @State private var developerAccounts = false
 
     var body: some View {
         @Bindable var store = store
@@ -27,6 +28,10 @@ struct SettingsSheet: View {
                     Button { privacy = true } label: {
                         Label("Privacy & this demo", systemImage: "hand.raised").frame(maxWidth: .infinity, alignment: .leading).padding(20)
                     }.buttonStyle(.plain).background(JournalStyle.surface, in: RoundedRectangle(cornerRadius: 22))
+                    Button { developerAccounts = true } label: {
+                        Label("Dev", systemImage: "hammer").frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                    }.buttonStyle(.plain).background(JournalStyle.surface, in: RoundedRectangle(cornerRadius: 22))
+                        .accessibilityIdentifier("settings.dev")
                     Text("Tribe · A little of your everyday.").font(.footnote).foregroundStyle(.secondary)
                     Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"))")
                         .font(.caption).foregroundStyle(.tertiary)
@@ -41,6 +46,7 @@ struct SettingsSheet: View {
         }
         .sheet(isPresented: $editingProfile) { EditProfileSheet(person: store.me).journalSheet() }
         .sheet(isPresented: $privacy) { TribePrivacySheet().journalSheet() }
+        .sheet(isPresented: $developerAccounts) { DeveloperAccountsSheet { dismiss() }.journalSheet() }
         .sensoryFeedback(.selection, trigger: appearance) { _, _ in store.state.hapticsEnabled }
     }
 
@@ -85,12 +91,18 @@ private struct EditProfileSheet: View {
     @State private var username: String
     @State private var homebase: String
     @State private var age: String
+    @State private var instagram: String
+    @State private var snapchat: String
+    @State private var phoneNumber: String
 
     init(person: Person) {
         _name = State(initialValue: person.name)
         _username = State(initialValue: person.username)
         _homebase = State(initialValue: person.homebase)
         _age = State(initialValue: person.age.map(String.init) ?? "")
+        _instagram = State(initialValue: person.instagram ?? "")
+        _snapchat = State(initialValue: person.snapchat ?? "")
+        _phoneNumber = State(initialValue: person.phoneNumber ?? "")
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -110,15 +122,54 @@ private struct EditProfileSheet: View {
                     TextField("Age", text: $age).keyboardType(.numberPad)
                         .accessibilityIdentifier("profile-age")
                 }
+                Section("Contacts") {
+                    TextField("Instagram", text: $instagram).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityIdentifier("profile.edit.instagram")
+                    TextField("Snapchat", text: $snapchat).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityIdentifier("profile.edit.snapchat")
+                    TextField("Phone number", text: $phoneNumber).textContentType(.telephoneNumber).keyboardType(.phonePad)
+                        .accessibilityIdentifier("profile.edit.phone")
+                }
                 Section {
                     Button("Save Changes") {
                         store.updateProfile(name: name, username: username, homebase: homebase)
                         store.updateProfileAge(Int(age))
-                        dismiss()
+                        if store.updateProfileContacts(instagram: instagram, snapchat: snapchat, phoneNumber: phoneNumber) { dismiss() }
                     }.disabled((!age.isEmpty && !(Int(age).map { (1...120).contains($0) } ?? false)) || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.scrollContentBackground(.hidden)
+        }
+    }
+}
+
+private struct DeveloperAccountsSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var selected: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach(store.people) { person in
+                        Button {
+                            if store.switchAccount(to: person.id) { dismiss(); selected() }
+                        } label: {
+                            HStack(spacing: 14) {
+                                AvatarView(person: person, size: 48)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(person.name).font(.system(size: 16, weight: .semibold))
+                                    Text("@\(person.username)").font(.system(size: 14)).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if person.id == store.me.id { Image(systemName: "checkmark") }
+                            }.padding(16).background(JournalStyle.surface, in: RoundedRectangle(cornerRadius: 22))
+                        }.buttonStyle(.plain).accessibilityIdentifier("dev.account.\(person.id)")
+                    }
+                }.padding(20)
+            }.navigationTitle("Dev").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
     }
 }

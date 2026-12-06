@@ -60,7 +60,7 @@ final class AppStore {
         state.seed.people.first(where: { $0.id == state.seed.currentUserID }) ?? state.seed.people[0]
     }
     var people: [Person] { state.seed.people }
-    var friends: [Person] { people.filter { state.seed.friendIDs.contains($0.id) } }
+    var friends: [Person] { people.filter { $0.id != me.id && state.seed.friendIDs.contains($0.id) } }
     var suggestions: [Person] { people.filter { $0.id != me.id && !state.seed.friendIDs.contains($0.id) } }
     var feedPeople: [Person] { feedPeople(on: displayDate) }
     var feedPhotos: [JournalPhoto] { feedPhotos(on: displayDate) }
@@ -88,6 +88,49 @@ final class AppStore {
     }
     func photos(on date: Date) -> [JournalPhoto] {
         photos(for: me.id).filter { JournalCalendar.calendar.isDate($0.date, inSameDayAs: date) }
+    }
+    func recordingDays(for personID: String) -> [RecordingDay] {
+        let calendar = JournalCalendar.calendar
+        let recordings = photos(for: personID).filter { $0.kind == .video || $0.kind == .audio }
+        let grouped = Dictionary(grouping: recordings) { calendar.startOfDay(for: $0.date) }
+        var dates = Set(grouped.keys)
+        if personID == me.id { dates.insert(calendar.startOfDay(for: displayDate)) }
+        return dates.sorted(by: >).map { RecordingDay(date: $0, recordings: grouped[$0] ?? []) }
+    }
+
+    @discardableResult
+    func switchAccount(to personID: String) -> Bool {
+        guard person(personID) != nil, !isCapturingMedia else { return false }
+        guard personID != me.id else { return true }
+        var candidate = state
+        candidate.seed.currentUserID = personID
+        return commitState(candidate)
+    }
+
+    @discardableResult
+    func updateProfileContacts(instagram: String, snapchat: String, phoneNumber: String) -> Bool {
+        guard let index = state.seed.people.firstIndex(where: { $0.id == me.id }) else { return false }
+        func clean(_ value: String) -> String? {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        var candidate = state
+        candidate.seed.people[index].instagram = clean(instagram)
+        candidate.seed.people[index].snapchat = clean(snapchat)
+        candidate.seed.people[index].phoneNumber = clean(phoneNumber)
+        return commitState(candidate)
+    }
+
+    @discardableResult
+    func saveRecording(_ media: PublicationMedia, id: String,
+                       purpose: PostPurpose = .dailyReflection,
+                       questionID: String? = nil, questionText: String? = nil) -> Bool {
+        guard media.kind == .video || media.kind == .audio else { return false }
+        if let existing = state.seed.photos.first(where: { $0.id == "publication-\(id)-0" }),
+           existing.ownerID != me.id { return false }
+        let draft = PublicationDraft(id: id, items: [media], purpose: purpose,
+                                     questionID: questionID, questionText: questionText)
+        return publish(draft: draft, options: PublicationOptions(purpose: purpose, includeInBook: false))
     }
     func weeks(for personID: String) -> [WeekGroup] {
         let grouped = Dictionary(grouping: photos(for: personID)) { JournalCalendar.weekStart(for: $0.date) }
