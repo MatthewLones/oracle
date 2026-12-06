@@ -145,17 +145,3 @@ struct ReflectionRewardSheet: View {
         }.foregroundStyle(.secondary).frame(width: 65)
     }
 }
-
-struct OracleIntegrationsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 16) {
-                Image(systemName: "link").font(.system(size: 36, weight: .light))
-                Text("No connections").font(JournalStyle.heading(26))
-            }.foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(JournalStyle.background).navigationTitle("Integrations").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
-        }
-    }
-}

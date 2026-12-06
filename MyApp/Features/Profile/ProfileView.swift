@@ -50,7 +50,7 @@ struct ProfileView: View {
         }
         .background(JournalStyle.background)
         .sheet(isPresented: $settings) { SettingsSheet().journalSheet() }
-        .sheet(isPresented: $integrations) { OracleIntegrationsSheet().journalSheet().presentationDetents([.medium]) }
+        .sheet(isPresented: $integrations) { OracleIntegrationsSheet().journalSheet().presentationDetents([.large]).presentationDragIndicator(.visible) }
         .sheet(item: $captureDate) { selection in AddMediaSheet(date: selection.date).journalSheet() }
         .sheet(item: $selectedRecording) { recording in
             if recording.oracleCall != nil { OracleCallDetailView(recording: recording) }
@@ -133,7 +133,7 @@ struct ProfileView: View {
                 Image(systemName: "link").font(.system(size: 18))
                 Text("Integrations").font(.system(size: 15, weight: .medium))
                 Spacer()
-                Text("0").foregroundStyle(.secondary)
+                Text("\(store.integrations.connections(ownerID: store.me.id).count)").foregroundStyle(.secondary)
                 Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(.secondary)
             }.padding(18).background(JournalStyle.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 20))
         }.buttonStyle(.plain).padding(.horizontal, 20).accessibilityIdentifier("profile.integrations")

@@ -1,0 +1,18 @@
+Integration provider marks identify their respective services. No affiliation is implied.
+
+Simple Icons artwork (ChatGPT/OpenAI, Claude, Meta, Gemini, X, Facebook, Notion,
+Obsidian, Google Docs, Evernote, Google Calendar and Todoist): CC0 1.0.
+https://github.com/simple-icons/simple-icons
+https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md
+
+Grok artwork from Lobe Icons, MIT license:
+https://github.com/lobehub/lobe-icons
+https://github.com/lobehub/lobe-icons/blob/master/LICENSE
+
+LinkedIn artwork from Font Awesome Free, CC BY 4.0:
+https://github.com/FortAwesome/Font-Awesome/blob/6.x/svgs/brands/linkedin-in.svg
+https://github.com/FortAwesome/Font-Awesome/blob/6.x/LICENSE.txt
+Copyright Fonticons, Inc.
+
+Other system symbols are supplied by Apple. Instagram is credited separately
+in Social-Brand-Assets.txt. All trademarks remain with their respective owners.

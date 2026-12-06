@@ -1,5 +1,5 @@
 {
-  "originHash" : "a1f15dd3b539d9bb8d9120c1f7918b2e0a062699efddfb86d11ac5dc698a080c",
+  "originHash" : "ff9b3ba56828c583b8ca4b6972869b9f65697cf43bf1e0d2efae4cb404f6360c",
   "pins" : [
     {
       "identity" : "mapbox-common-ios",
@@ -35,6 +35,15 @@
       "state" : {
         "revision" : "bede176c40528de69aef7ee3beb4c4f0177c8a31",
         "version" : "4.1.0"
+      }
+    },
+    {
+      "identity" : "zipfoundation",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/weichsel/ZIPFoundation.git",
+      "state" : {
+        "revision" : "22787ffb59de99e5dc1fbfe80b19c97a904ad48d",
+        "version" : "0.9.20"
       }
     }
   ],

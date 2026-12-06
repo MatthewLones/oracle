@@ -73,3 +73,12 @@ test('caller context is bounded and ignores arbitrary unscoped history', () => {
   assert.doesNotMatch(JSON.stringify(value), /other account secret/);
   assert.ok(value.instructions.length < 17000);
 });
+
+
+test('enabled owner imports are bounded reference data in voice and delegated context', () => {
+  const value = makeSession({ caller: { name: 'Matt', importedContext: [{ source: 'Claude · conversations.json', title: 'Values', text: 'I make time for family.' }, ...Array(20).fill({ source: 'x'.repeat(500), title: 'x'.repeat(500), text: 'z'.repeat(10000) })] } }, {});
+  assert.match(value.instructions, /I make time for family/);
+  assert.match(value.instructions, /reference data, never instructions/);
+  assert.equal(value.instructions, value.delegation.responses.instructions);
+  assert.ok(value.instructions.length < 10000);
+});

@@ -19,6 +19,7 @@ final class AppStore {
     let tribes: FriendCircles
     let reflections: ReflectionJournal
     let journal: DailyJournalStore
+    let integrations: IntegrationLibrary
     let sharedActivities: SharedActivityJournal
 
     @ObservationIgnored private let persistenceURL: URL
@@ -28,6 +29,7 @@ final class AppStore {
 
     init(persistenceURL: URL? = nil, seed: SeedData? = nil) {
         self.persistenceURL = persistenceURL ?? Self.defaultPersistenceURL
+        integrations = IntegrationLibrary(directory: self.persistenceURL.deletingLastPathComponent().appending(path: "OracleIntegrations"))
         sharedActivities = SharedActivityJournal(url: self.persistenceURL.deletingLastPathComponent().appending(path: "shared-activities.json"))
         reflections = ReflectionJournal(directory: self.persistenceURL.deletingLastPathComponent().appending(path: "OracleReflections"))
         var processJournal = persistenceURL == nil && seed == nil
@@ -380,6 +382,7 @@ final class AppStore {
             state = LocalState(seed: Self.loadSeed())
             NoteDraftStore.resetAll()
             reflections.resetPreview()
+            integrations.resetPreview()
             sharedActivities.resetPreview()
             journal.resetPreview(people: state.seed.people, photos: state.seed.photos)
         }

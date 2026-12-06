@@ -111,6 +111,12 @@ mapbox_package = obj("package:MapboxMaps", dictionary({"isa": "XCRemoteSwiftPack
 mapbox_product = obj("package-product:MapboxMaps", dictionary({"isa": "XCSwiftPackageProductDependency",
     "package": mapbox_package, "productName": "MapboxMaps"}))
 mapbox_framework = obj("framework:MapboxMaps", dictionary({"isa": "PBXBuildFile", "productRef": mapbox_product}))
+zip_package = obj("package:ZIPFoundation", dictionary({"isa": "XCRemoteSwiftPackageReference",
+    "repositoryURL": quote("https://github.com/weichsel/ZIPFoundation.git"),
+    "requirement": dictionary({"kind": "exactVersion", "version": quote("0.9.20")})}))
+zip_product = obj("package-product:ZIPFoundation", dictionary({"isa": "XCSwiftPackageProductDependency",
+    "package": zip_package, "productName": "ZIPFoundation"}))
+zip_framework = obj("framework:ZIPFoundation", dictionary({"isa": "PBXBuildFile", "productRef": zip_product}))
 products = []
 targets = []
 target_ids = {name: oid(f"target:{name}") for name in ["MyApp", "MyAppTests", "MyAppUITests"]}
@@ -127,8 +133,8 @@ for name, sources, product_type in [
     phases = []
     # Keep v1 assets available to their legacy tests. The app ships the v2
     # articulated model and environment through its own resource references.
-    frameworks = [voice_framework, beam_framework, mapbox_framework] if is_app else [book_framework] if name == "MyAppTests" else []
-    package_products = [voice_product, beam_product, mapbox_product] if is_app else [book_product] if name == "MyAppTests" else []
+    frameworks = [voice_framework, beam_framework, mapbox_framework, zip_framework] if is_app else [book_framework] if name == "MyAppTests" else []
+    package_products = [voice_product, beam_product, mapbox_product, zip_product] if is_app else [book_product] if name == "MyAppTests" else []
     for phase, isa, files in [("sources", "PBXSourcesBuildPhase", sources), ("frameworks", "PBXFrameworksBuildPhase", frameworks),
                               ("resources", "PBXResourcesBuildPhase", resource_builds if is_app else [])]:
         phases.append(obj(f"phase:{name}:{phase}", dictionary({"isa": isa, "buildActionMask": "2147483647", "files": refs(files),
@@ -166,7 +172,7 @@ obj("project", dictionary({"isa": "PBXProject", "attributes": dictionary({"Build
     "buildConfigurationList": project_configs, "compatibilityVersion": quote("Xcode 14.0"), "developmentRegion": "en",
     "hasScannedForEncodings": "0", "knownRegions": "(en, Base)", "mainGroup": main_group, "productRefGroup": product_group,
     "projectDirPath": quote(""), "projectRoot": quote(""), "targets": refs(targets),
-    "packageReferences": refs([voice_package, beam_package, book_package, mapbox_package])}))
+    "packageReferences": refs([voice_package, beam_package, book_package, mapbox_package, zip_package])}))
 PROJECT.mkdir(exist_ok=True)
 content = "// !$*UTF8*$!\n{\n\tarchiveVersion = 1;\n\tclasses = {};\n\tobjectVersion = 56;\n\tobjects = {\n"
 content += "".join(f"\t\t{key} = {value};\n" for key, value in sorted(objects.items()))

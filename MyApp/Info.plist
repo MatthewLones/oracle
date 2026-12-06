@@ -20,6 +20,10 @@
     <key>LSRequiresIPhoneOS</key><true/>
     <key>UIAppFonts</key>
     <array><string>EditorialToday-SemiBold.ttf</string></array>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Import events from the calendars you select as private context for Oracle.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>Import the reminder lists you select as private context for Oracle.</string>
     <key>NSCameraUsageDescription</key>
     <string>Take photos and record videos for your journal and messages.</string>
     <key>NSMicrophoneUsageDescription</key>

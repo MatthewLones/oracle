@@ -14,6 +14,7 @@ struct OracleCallContext: Encodable {
     let recentAnswers: [Answer]
     let recentNotes: [String]
     let demoPortrait: [DemoSection]
+    let importedContext: [IntegrationItem]
 
     @MainActor static func make(store: AppStore) -> Self {
         let owner = store.me.id
@@ -24,7 +25,8 @@ struct OracleCallContext: Encodable {
         return Self(name: store.me.name, username: store.me.username,
             recentAnswers: answers.map { Answer(question: $0.questionText, answer: String($0.text.prefix(1200))) },
             recentNotes: Array(notes.prefix(8)).map { String($0.prefix(500)) },
-            demoPortrait: OraclePortrait.sections(owner).map { DemoSection(topic: $0.title, text: String($0.text.prefix(1800))) })
+            demoPortrait: OraclePortrait.sections(owner).map { DemoSection(topic: $0.title, text: String($0.text.prefix(1800))) },
+            importedContext: store.integrations.callContext(ownerID: owner))
     }
     var payload: [String: Any] {
         guard let data = try? JSONEncoder().encode(self), let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }

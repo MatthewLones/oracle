@@ -101,6 +101,21 @@ import XCTest
         }
     }
 
+    func testIntegrationHubAndContextRenderOnPhoneWithoutOwnerDataChanges() async throws {
+        let store = isolatedStore()
+        for provider in [IntegrationProvider.chatgpt, .claude, .instagram] {
+            try await store.integrations.importItems(IntegrationLibrary.demoItems(provider), provider: provider, ownerID: store.me.id, demo: true)
+        }
+        XCTAssertEqual(store.integrations.connections(ownerID: store.me.id).count, 3)
+        XCTAssertTrue(store.integrations.callContext(ownerID: store.me.id).isEmpty)
+        try await render(OracleIntegrationsSheet().environment(store), name: "Phone Integrations Hub") { view in
+            XCTAssertFalse(subviews(UIScrollView.self, in: view).isEmpty)
+        }
+        try await render(NavigationStack { IntegrationDetailView(provider: .claude).environment(store) }, name: "Phone Claude Context") { view in
+            XCTAssertFalse(subviews(UIScrollView.self, in: view).isEmpty)
+        }
+    }
+
     func testShortNotePreviewOnPhoneKeepsMoreOfTheProfileVisible() async throws {
         let store = isolatedStore()
         let demo = try XCTUnwrap(JournalDemoSource.all.first)
