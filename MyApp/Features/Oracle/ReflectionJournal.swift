@@ -79,6 +79,7 @@ final class ReflectionJournal {
     private(set) var latestAward: ReflectionAward?
     var errorMessage: String?
     @ObservationIgnored private let directory: URL
+    private var consumedQuestionIDs: [String: Set<String>] = [:]
 
     init(directory: URL) {
         self.directory = directory
@@ -90,6 +91,20 @@ final class ReflectionJournal {
         }
     }
     func snapshot(for ownerID: String) -> ReflectionSnapshot { accounts[ownerID] ?? ReflectionSnapshot(ownerID: ownerID) }
+    /// A fresh launch offers eleven questions without resetting durable history.
+    func availableQuestions(ownerID: String, recordedAnswerIDs: Set<String>) -> [ReflectionQuestion] {
+        let progress = snapshot(for: ownerID)
+        let answered = progress.answeredIDs.union(recordedAnswerIDs)
+        let consumed = consumedQuestionIDs[ownerID] ?? []
+        let unlocked = QuestionMasterLibrary.questions.filter {
+            !consumed.contains($0.id) && ($0.followsQuestionID.map { answered.contains($0) } ?? true)
+        }
+        let fresh = unlocked.filter { !answered.contains($0.id) && !progress.rejectedIDs.contains($0.id) }
+        let freshIDs = Set(fresh.map(\.id))
+        let ordered = fresh.filter { $0.followsQuestionID != nil } + fresh.filter { $0.followsQuestionID == nil }
+            + unlocked.filter { !freshIDs.contains($0.id) }
+        return Array(ordered.prefix(max(0, 11 - consumed.count)))
+    }
     func acknowledge(_ award: ReflectionAward) { if latestAward?.id == award.id { latestAward = nil } }
     func remember(ownerID: String, questionID: String) {
         var value = snapshot(for: ownerID)
@@ -117,6 +132,7 @@ final class ReflectionJournal {
             let key = ownerID.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? UUID().uuidString
             try encoder.encode(value).write(to: directory.appending(path: key + ".json"), options: .atomic)
             accounts[ownerID] = value; errorMessage = nil
+            consumedQuestionIDs[ownerID, default: []].insert(questionID)
             return true
         } catch { errorMessage = "Couldn't dismiss this question. Try again."; return false }
     }
@@ -124,6 +140,7 @@ final class ReflectionJournal {
     func resetPreview() {
         try? FileManager.default.removeItem(at: directory)
         accounts = [:]; latestAward = nil; errorMessage = nil
+        consumedQuestionIDs = [:]
     }
     #endif
 
@@ -173,6 +190,7 @@ final class ReflectionJournal {
             let key = ownerID.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? UUID().uuidString
             try encoder.encode(value).write(to: directory.appending(path: key + ".json"), options: .atomic)
             accounts[ownerID] = value; latestAward = award; errorMessage = nil
+            if let questionID { consumedQuestionIDs[ownerID, default: []].insert(questionID) }
             return award
         } catch { errorMessage = "Couldn't save reflection progress. Try again."; return nil }
     }
@@ -180,10 +198,8 @@ final class ReflectionJournal {
 
 @MainActor extension AppStore {
     var availableReflectionQuestions: [ReflectionQuestion] {
-        let progress = reflections.snapshot(for: me.id)
-        let answered = QuestionMasterLibrary.answeredIDs(ownerID: me.id, photos: state.seed.photos, contexts: state.tribe.posts)
-            .union(progress.answeredIDs)
-        return QuestionMasterLibrary.available(answeredIDs: answered).filter { !progress.rejectedIDs.contains($0.id) }
+        let recorded = QuestionMasterLibrary.answeredIDs(ownerID: me.id, photos: state.seed.photos, contexts: state.tribe.posts)
+        return reflections.availableQuestions(ownerID: me.id, recordedAnswerIDs: recorded)
     }
 }
 

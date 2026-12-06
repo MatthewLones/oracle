@@ -101,6 +101,24 @@ import XCTest
         }
     }
 
+    func testShortNotePreviewOnPhoneKeepsMoreOfTheProfileVisible() async throws {
+        let store = isolatedStore()
+        let demo = try XCTUnwrap(JournalDemoSource.all.first)
+        let day = demo.day(relativeTo: store.displayDate)
+        let width = UIScreen.main.bounds.width
+        let full = UIHostingController(rootView: DailyJournalDayView(personID: store.me.id, day: day).environment(store))
+        let preview = DailyJournalDayView(personID: store.me.id, day: day, onReadMore: {}).environment(store)
+        let short = UIHostingController(rootView: preview)
+        XCTAssertLessThan(short.sizeThatFits(in: CGSize(width: width, height: 5000)).height,
+                          full.sizeThatFits(in: CGSize(width: width, height: 5000)).height * 0.7)
+        try await render(VStack(alignment: .leading, spacing: 18) {
+            Text("Notes").font(JournalStyle.heading(34)).padding(.horizontal, 24)
+            preview
+            Text("Source files").font(JournalStyle.heading(34)).padding(.horizontal, 24)
+            Spacer()
+        }.environment(store), name: "Phone Short Note Preview") { _ in }
+    }
+
     func testFirstMeetPlansRenderAsFullSizeCards() async throws {
         let store = isolatedStore()
         let content = DiscoveryActivityCard(active: true, personID: "liam").environment(store).padding(.horizontal, 20)

@@ -10,6 +10,7 @@ struct ProfileView: View {
     @State private var questionHistory = false
     @State private var planningConversation = false
     @State private var knowledgeOpen = false
+    @State private var noteToExpand: String?
     @State private var allNotes = false
     @State private var allSources = false
     @State private var captureDate: ProfileCaptureDate?
@@ -33,9 +34,9 @@ struct ProfileView: View {
                             .padding(.horizontal, 20).accessibilityElement(children: .contain).accessibilityIdentifier("profile.adventures")
                     }
                     if isMe {
-                        sectionHeading("Notes", identifier: "notes") { allNotes = true }.padding(.top, 30)
+                        sectionHeading("Notes", identifier: "notes") { noteToExpand = nil; allNotes = true }.padding(.top, 30)
                         ForEach(journalDays.prefix(2)) { day in
-                            DailyJournalDayView(personID: personID, day: day)
+                            DailyJournalDayView(personID: personID, day: day) { noteToExpand = day.id; allNotes = true }
                         }
                     }
                     if isMe {
@@ -63,8 +64,13 @@ struct ProfileView: View {
         .sheet(isPresented: $questionHistory) { QuestionHistoryView().journalSheet() }
         .navigationDestination(isPresented: $knowledgeOpen) { OracleKnowledgeView(person: person) }
         .navigationDestination(isPresented: $allNotes) {
-            ScrollView { LazyVStack(spacing: 24) { ForEach(journalDays) { day in DailyJournalDayView(personID: personID, day: day) } }.padding(.vertical, 20) }
-                .background(JournalStyle.background).navigationTitle("Notes").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+            ScrollViewReader { reader in
+                ScrollView {
+                    LazyVStack(spacing: 24) {
+                        ForEach(journalDays) { day in DailyJournalDayView(personID: personID, day: day).id(day.id) }
+                    }.padding(.vertical, 20)
+                }.task { if let noteToExpand { reader.scrollTo(noteToExpand, anchor: .top) } }
+            }.background(JournalStyle.background).navigationTitle("Notes").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
                 .accessibilityIdentifier("profile.notes.full")
         }
         .navigationDestination(isPresented: $allSources) {

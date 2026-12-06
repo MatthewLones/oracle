@@ -21,6 +21,32 @@ import XCTest
         XCTAssertTrue(QuestionMasterLibrary.available(answeredIDs: restored.snapshot(for: "evan").answeredIDs).contains { $0.id == "small-moment-meaning" })
         XCTAssertFalse(QuestionMasterLibrary.available(answeredIDs: restored.snapshot(for: "evan").answeredIDs).contains { $0.id == "small-moment" })
     }
+    func testFreshLaunchRestoresElevenQuestionsWithoutChangingSavedAnswersOrRejections() throws {
+        let root = folder(), url = root.appending(path: "state.json")
+        let store = AppStore(persistenceURL: url, seed: AppStore.loadSeed())
+        XCTAssertEqual(store.availableReflectionQuestions.count, 11)
+        let first = try XCTUnwrap(store.availableReflectionQuestions.first)
+        XCTAssertNotNil(store.reflections.complete(ownerID: store.me.id, questionID: first.id, answerID: "kept-answer", text: "A walk with a friend helped me feel understood."))
+        XCTAssertEqual(store.availableReflectionQuestions.count, 10)
+        for _ in 0..<10 {
+            let question = try XCTUnwrap(store.availableReflectionQuestions.first)
+            XCTAssertTrue(store.reflections.reject(ownerID: store.me.id, questionID: question.id))
+        }
+        XCTAssertTrue(store.availableReflectionQuestions.isEmpty)
+        let file = root.appending(path: "OracleReflections/\(store.me.id).json")
+        let saved = try Data(contentsOf: file)
+        let restored = AppStore(persistenceURL: url, seed: AppStore.loadSeed())
+        XCTAssertEqual(restored.availableReflectionQuestions.count, 11)
+        XCTAssertEqual(Set(restored.availableReflectionQuestions.map(\.id)).count, 11)
+        XCTAssertEqual(restored.reflections.snapshot(for: restored.me.id).textAnswers.first?.id, "kept-answer")
+        XCTAssertEqual(restored.reflections.snapshot(for: restored.me.id).rejectedIDs.count, 10)
+        XCTAssertEqual(try Data(contentsOf: file), saved, "Refilling the session must not rewrite durable history.")
+        let next = try XCTUnwrap(restored.availableReflectionQuestions.first)
+        XCTAssertTrue(restored.reflections.reject(ownerID: restored.me.id, questionID: next.id))
+        XCTAssertEqual(restored.availableReflectionQuestions.count, 10)
+        XCTAssertTrue(restored.switchAccount(to: "evan"))
+        XCTAssertEqual(restored.availableReflectionQuestions.count, 11)
+    }
     func testEmptyTextAndUnknownQuestionsNeverEarnPoints() {
         let progress = ReflectionJournal(directory: folder())
         XCTAssertNil(progress.complete(ownerID: "evan", questionID: "small-moment", answerID: "empty", text: " \n "))

@@ -3,6 +3,7 @@ import SwiftUI
 struct DailyJournalDayView: View {
     let personID: String
     let day: DailyJournalDay
+    var onReadMore: (() -> Void)? = nil
     @Environment(AppStore.self) private var store
     @State private var source: SourceReference?
     var body: some View {
@@ -21,12 +22,13 @@ struct DailyJournalDayView: View {
                     }.buttonStyle(.plain).accessibilityLabel("Retry this journal day")
                 }
             }
-            ForEach(day.bullets) { bullet in
+            ForEach(onReadMore == nil ? day.bullets : Array(day.bullets.prefix(1))) { bullet in
                 Button { source = bullet.reference } label: {
                     HStack(alignment: .top, spacing: 12) {
                         Circle().fill(DiscoveryStyle.forest).frame(width: 5, height: 5).padding(.top, 9)
                         VStack(alignment: .leading, spacing: 8) {
                             Text(bullet.text).font(.system(size: 16)).lineSpacing(4).multilineTextAlignment(.leading)
+                                .lineLimit(onReadMore == nil ? nil : 2)
                             HStack(spacing: 5) {
                                 Image(systemName: "play.fill").font(.system(size: 8))
                                 Text(RecordingDuration.label(bullet.reference.seconds)).font(.system(size: 11, weight: .medium)).monospacedDigit()
@@ -34,6 +36,10 @@ struct DailyJournalDayView: View {
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("journal.bullet.\(bullet.id)")
+            }
+            if let onReadMore, !day.bullets.isEmpty {
+                Button("… Read more", action: onReadMore).font(.system(size: 13, weight: .medium))
+                    .buttonStyle(.plain).padding(.vertical, 6).accessibilityIdentifier("journal.more.\(day.id)")
             }
             if day.bullets.isEmpty {
                 Text(day.failed ? "Journal pending" : day.pending ? "Building your journal…" : "No reflections to summarize.")

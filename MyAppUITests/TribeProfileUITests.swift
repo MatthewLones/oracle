@@ -70,8 +70,15 @@ final class OracleProfileUITests: XCTestCase {
     func testDailyJournalCitationsOpenTheSourceAtTheCitedTime() {
         let app = launch()
         app.buttons["tab.profile"].tap()
+        let more = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "journal.more.")).firstMatch
+        scrollTo(more, in: app)
+        XCTAssertTrue(more.isHittable)
+        XCTAssertFalse(app.buttons["journal.bullet.journal-demo-0-1"].exists)
+        capture(app, "Oracle Short Note Preview")
+        more.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["profile.notes.full"].firstMatch.waitForExistence(timeout: 5))
         let bullet = app.buttons["journal.bullet.journal-demo-0-1"]
-        scrollTo(bullet, in: app)
+        for _ in 0..<5 where !bullet.isHittable { app.scrollViews.firstMatch.swipeUp() }
         let timestamp = bullet.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]{2}:[0-9]{2}")).firstMatch.label
         capture(app, "Oracle Daily Journal")
         bullet.tap()
@@ -122,12 +129,14 @@ final class OracleProfileUITests: XCTestCase {
         capture(app, "Oracle Reflection Reward")
         app.buttons["Done"].tap()
         XCTAssertFalse(app.buttons["oracle.selected-question"].exists)
+        XCTAssertEqual(app.buttons["home.questions"].value as? String, "10 questions available")
         app.buttons["home.questions"].tap()
         XCTAssertFalse(app.buttons["questions.card.small-moment"].exists)
         let followup = app.buttons["questions.card.small-moment-meaning"]
         for _ in 0..<6 where !followup.isHittable { app.scrollViews.firstMatch.swipeUp() }
         XCTAssertTrue(followup.isHittable)
         app.terminate(); app.launchArguments = ["--light"]; app.launch()
+        XCTAssertEqual(app.buttons["home.questions"].value as? String, "11 questions available")
         app.buttons["home.questions"].tap()
         XCTAssertFalse(app.buttons["questions.card.small-moment"].exists)
     }
