@@ -30,6 +30,16 @@ struct ReflectionAward: Codable, Identifiable, Equatable {
     let points: Int
     let previousTotal: Int
     let date: Date
+    var basePoints: Int? = nil
+    var multiplier: Double? = nil
+    var streakCount: Int? = nil
+    var streakAdvanced: Bool? = nil
+    var streakEligible: Bool? = nil
+    var multiplierReason: String? = nil
+    var displayedMultiplier: Double { multiplier ?? 1 }
+    var displayedMultiplierReason: String {
+        multiplierReason ?? (multiplier == nil ? "Saved with the points originally awarded." : "Standard points for saving a reflection.")
+    }
     var total: Int { previousTotal + points }
 }
 
@@ -118,15 +128,29 @@ final class ReflectionJournal {
     #endif
 
     @discardableResult
-    func complete(ownerID: String, questionID: String? = nil, answerID: String, text: String? = nil, duration: Double = 0) -> ReflectionAward? {
+    func complete(ownerID: String, questionID: String? = nil, answerID: String, text: String? = nil, duration: Double = 0, qualityMultiplier: Double? = nil, qualityReason: String? = nil, countsForStreak: Bool = true) -> ReflectionAward? {
         var value = snapshot(for: ownerID)
         let question = questionID.flatMap { QuestionMasterLibrary.question($0) }
         guard (questionID == nil || question != nil), !value.awards.contains(where: { $0.id == answerID }) else { return nil }
-        let words = text?.split(whereSeparator: \.isWhitespace).count ?? 0
-        let seconds = duration.isFinite ? min(180, max(0, duration)) : 0
-        let points = text == nil ? (questionID == nil ? 25 : 40) + Int(seconds / 30) * 5 : 25 + min(45, words / 3)
+        // Demo evaluation. A later answer assessor supplies a score in this same range.
+        let base = questionID == nil ? 25 : 40
+        let proposed = qualityMultiplier ?? (questionID == nil ? 1 : 1.2)
+        let multiplier = proposed.isFinite ? min(2, max(1, proposed)) : 1
+        let points = Int((Double(base) * multiplier).rounded())
+        let suppliedReason = qualityReason?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reason: String
+        if let suppliedReason, !suppliedReason.isEmpty { reason = String(suppliedReason.prefix(1200)) }
+        else if qualityMultiplier == nil && questionID != nil {
+            reason = "A fixed 1.2× demo bonus for answering a question. Quality assessment isn’t connected yet."
+        } else if qualityMultiplier != nil {
+            reason = "This answer received a \(multiplier.formatted(.number.precision(.fractionLength(1))))× multiplier. No assessment explanation was provided."
+        } else { reason = "Standard points for saving a reflection." }
+        let now = Date()
+        let dates = value.awards.filter { $0.streakEligible != false }.map(\.date)
+        let previousStreak = ReflectionStreak.current(dates: dates, now: now)
+        let currentStreak = ReflectionStreak.current(dates: dates + (countsForStreak ? [now] : []), now: now)
         let award = ReflectionAward(id: answerID, ownerID: ownerID, questionID: questionID,
-            points: points, previousTotal: value.points, date: Date())
+            points: points, previousTotal: value.points, date: now, basePoints: base, multiplier: multiplier, streakCount: currentStreak.count, streakAdvanced: currentStreak.count > previousStreak.count, streakEligible: countsForStreak, multiplierReason: reason)
         if let text {
             let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !clean.isEmpty, let questionID, let question else { return nil }

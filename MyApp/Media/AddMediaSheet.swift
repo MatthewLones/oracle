@@ -58,6 +58,11 @@ struct AddMediaSheet: View {
 
     private var captureBody: some View {
         VStack(spacing: 0) {
+            if let questionText, !questionText.isEmpty {
+                Text(questionText).font(JournalStyle.heading(23)).tracking(-0.4).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 24).padding(.top, 3).padding(.bottom, 16)
+                    .accessibilityIdentifier("capture.queued-question")
+            }
             if mode == .audio { header.padding(.top, 12) }
             Group {
                 if mode == .record { cameraContent }

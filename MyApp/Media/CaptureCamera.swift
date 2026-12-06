@@ -26,6 +26,8 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
                            AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     private let queue = DispatchQueue(label: "journal.camera", qos: .userInitiated)
     private let requests = CaptureGeneration()
+    private let zoomRequests = CaptureGeneration()
+    @ObservationIgnored private var requestedZoom: CGFloat = 1
     private let photoOutput = AVCapturePhotoOutput()
     @ObservationIgnored private var session = AVCaptureSession()
     @ObservationIgnored private var videoInputs: [AVCaptureDevice.Position: AVCaptureDeviceInput] = [:]
@@ -106,7 +108,8 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
                 guard self.requests.matches(generation) else { self.tearDownSession(); return }
                 let dual = video && AVCaptureMultiCamSession.isMultiCamSupported
                 let running = self.session.isRunning
-                let zoom = self.videoInputs[self.activePosition]?.device.videoZoomFactor ?? 1
+                let zoom = self.applyZoom(self.requestedZoom)
+                let zoomRevision = self.zoomRequests.current()
                 let previewRevision = self.expectedPreviewRevision
                 DispatchQueue.main.async {
                     guard self.requests.matches(generation) else { return }
@@ -114,7 +117,7 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
                     self.ready = running
                     self.isStarting = false
                     self.startedVideo = video
-                    self.zoomFactor = zoom
+                    if self.zoomRequests.matches(zoomRevision) { self.zoomFactor = zoom }
                     self.supportsDual = dual
                     self.dualEnabled = self.split
                     if !self.ready { self.error = "The camera couldn't start. Please try again." }
@@ -193,6 +196,7 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
             candidate.commitConfiguration()
             throw error
         }
+        _ = applyZoom(requestedZoom)
         if let multi = candidate as? AVCaptureMultiCamSession,
            multi.hardwareCost > 1 || multi.systemPressureCost > 1 { throw CaptureFailure.unavailable }
     }
@@ -329,26 +333,37 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
 
     @MainActor
     func setZoomFactor(_ value: CGFloat) {
-        let generation = requests.current()
+        guard value.isFinite else { return }
+        let intent = min(6, max(1, value))
+        let revision = zoomRequests.advance()
+        // A gesture reads the latest intent, never a delayed startup snapshot.
+        zoomFactor = intent
         queue.async { [weak self] in
-            guard let self, self.requests.matches(generation) else { return }
-            var activeZoom: CGFloat = 1
-            for (position, input) in self.videoInputs {
-                let device = input.device
-                let zoom = min(max(device.minAvailableVideoZoomFactor, value),
-                               min(6, device.maxAvailableVideoZoomFactor))
-                do {
-                    try device.lockForConfiguration()
-                    device.videoZoomFactor = zoom
-                    device.unlockForConfiguration()
-                    if position == self.activePosition { activeZoom = zoom }
-                } catch { continue }
-            }
+            guard let self, self.zoomRequests.matches(revision) else { return }
+            self.requestedZoom = intent
+            let actual = self.applyZoom(intent)
             DispatchQueue.main.async {
-                if self.requests.matches(generation) { self.zoomFactor = activeZoom }
+                if self.zoomRequests.matches(revision) { self.zoomFactor = actual }
             }
         }
     }
+
+    private func applyZoom(_ value: CGFloat) -> CGFloat {
+        var activeZoom = value
+        for (position, input) in videoInputs {
+            let device = input.device
+            let zoom = min(max(device.minAvailableVideoZoomFactor, value), min(6, device.maxAvailableVideoZoomFactor))
+            do {
+                try device.lockForConfiguration()
+                device.cancelVideoZoomRamp()
+                device.videoZoomFactor = zoom
+                device.unlockForConfiguration()
+                if position == activePosition { activeZoom = zoom }
+            } catch { continue }
+        }
+        return activeZoom
+    }
+
 
     @MainActor
     func flip(video: Bool) async {
@@ -360,9 +375,10 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
             do {
                 if self.videoInputs.count < 2 { try self.replaceSingleCamera(with: destination, video: video) }
                 self.activePosition = destination
-                let zoom = self.videoInputs[destination]?.device.videoZoomFactor ?? 1
+                let zoom = self.applyZoom(self.requestedZoom)
+                let zoomRevision = self.zoomRequests.current()
                 DispatchQueue.main.async {
-                    if self.requests.matches(generation) { self.position = destination; self.zoomFactor = zoom }
+                    if self.requests.matches(generation) { self.position = destination; if self.zoomRequests.matches(zoomRevision) { self.zoomFactor = zoom } }
                 }
             } catch { DispatchQueue.main.async { if self.requests.matches(generation) { self.error = error.localizedDescription } } }
         }
@@ -426,10 +442,12 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
     /// Build the front-camera graph only after permission was previously granted.
     /// Nothing runs or records until start() is called from the camera button.
     @MainActor func prepare() {
+        guard !isStarting, !ready, !isRecording, !isFinishing else { return }
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized,
               AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return }
+        let generation = requests.current()
         queue.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.requests.matches(generation), !self.session.isRunning, self.writer == nil else { return }
             do {
                 self.split = false
                 DispatchQueue.main.async { self.dualEnabled = false }
@@ -539,6 +557,15 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
             self.photoRequests = [:]
             if self.session.isRunning { self.session.stopRunning() }
             if let lease = self.lease { CaptureAudioSession.shared.release(lease); self.lease = nil }
+        }
+    }
+
+    func currentDeviceZoomFactor() async -> CGFloat? {
+        await withCheckedContinuation { reply in
+            queue.async { [weak self] in
+                guard let self else { reply.resume(returning: nil); return }
+                reply.resume(returning: self.videoInputs[self.activePosition]?.device.videoZoomFactor)
+            }
         }
     }
 

@@ -32,12 +32,12 @@ struct ProfileView: View {
                             .padding(.horizontal, 20).accessibilityElement(children: .contain).accessibilityIdentifier("profile.adventures")
                     }
                     if isMe {
-                        sectionHeading("Notes", identifier: "notes") { allNotes = true }
+                        sectionHeading("Notes", identifier: "notes") { allNotes = true }.padding(.top, 30)
                         ForEach(journalDays.prefix(2)) { day in
                             DailyJournalDayView(personID: personID, day: day)
                         }
                     }
-                    sectionHeading("Source files", identifier: "sources") { allSources = true }.padding(.top, 12)
+                    sectionHeading("Source files", identifier: "sources") { allSources = true }.padding(.top, 34)
                     ForEach(store.recordingDays(for: personID).prefix(2)) { day in
                         dayRow(day, tileWidth: max(72, (geometry.size.width - 40) / 4.15))
                     }

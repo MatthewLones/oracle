@@ -6,6 +6,8 @@ import Speech
 @MainActor @Observable
 final class OracleVoiceInput {
     let audio = CaptureAudio()
+    @ObservationIgnored private let transcriber: ((URL) async throws -> String)?
+    init(transcriber: ((URL) async throws -> String)? = nil) { self.transcriber = transcriber }
     private(set) var isPreparing = false
     private(set) var isTranscribing = false
     var error: String?
@@ -29,19 +31,27 @@ final class OracleVoiceInput {
         if let failure = audio.error { error = failure }
     }
 
-    func finish() async -> String? {
-        guard audio.isRecording else { return nil }
-        let token = generation
+    @discardableResult func prepareToFinish() -> Bool {
+        guard audio.isRecording else { return false }
         audio.stopRecording()
-        guard audio.duration >= 0.25, let url = audio.recordingURL else {
-            audio.discard(); error = "That was a little short. Try again, or type your query."; return nil
+        guard audio.duration >= 0.25, audio.recordingURL != nil else {
+            audio.discard(); error = "That was a little short. Try again, or type your query."; return false
         }
         isTranscribing = true
+        return true
+    }
+
+    func finish() async -> String? {
+        if audio.isRecording, !prepareToFinish() { return nil }
+        guard isTranscribing, let url = audio.recordingURL else { return nil }
+        let token = generation
         defer {
             if token == generation { isTranscribing = false; audio.discard() }
         }
         do {
-            let text = try await transcribe(url)
+            let text: String
+            if let transcriber { text = try await transcriber(url) }
+            else { text = try await transcribe(url) }
             guard generation == token else { return nil }
             return text
         } catch {

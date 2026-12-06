@@ -112,13 +112,15 @@ extension AppStore {
     @discardableResult
     func saveOracleCall(filename: String, manifest: OracleCallManifest, duration: Double) -> Bool {
         let id = "oracle-call-\(manifest.id)"
+        let answered = manifest.transcript.contains { $0.speaker == .user && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let answeredQuestionID = answered ? manifest.questionID : nil
         guard UUID(uuidString: manifest.id) != nil, person(manifest.ownerID) != nil,
               filename == "OracleCalls/\(manifest.id)/audio.m4a",
               MediaLibrary.shared.url(for: filename) != nil, duration.isFinite, duration > 0 else { return false }
         if let existing = state.seed.photos.first(where: { $0.id == id }) {
             let matches = existing.ownerID == manifest.ownerID && existing.filename == filename
             if matches {
-                reflections.complete(ownerID: manifest.ownerID, questionID: manifest.questionID, answerID: id, duration: duration)
+                reflections.complete(ownerID: manifest.ownerID, questionID: answeredQuestionID, answerID: id, duration: duration, countsForStreak: answered)
             }
             return matches
         }
@@ -128,11 +130,11 @@ extension AppStore {
         candidate.seed.photos.append(JournalPhoto(id: id, ownerID: manifest.ownerID, filename: filename,
             date: manifest.date, location: "", kind: .audio, isReflection: true, oracleCall: metadata))
         candidate.tribe.posts[id] = PostContext(purpose: .dailyReflection, audience: .privateOnly,
-                                               questionID: manifest.questionID, questionText: manifest.questionText,
+                                               questionID: answeredQuestionID, questionText: answered ? manifest.questionText : nil,
                                                includeInBook: false, bookRecipientIDs: [], discoveryEligible: false)
         let saved = commitState(candidate)
         if saved {
-            let award = reflections.complete(ownerID: manifest.ownerID, questionID: manifest.questionID, answerID: id, duration: duration)
+            let award = reflections.complete(ownerID: manifest.ownerID, questionID: answeredQuestionID, answerID: id, duration: duration, countsForStreak: answered)
             if manifest.ownerID == me.id { recordingSaveEvent = RecordingSaveEvent(postID: id, kind: .audio, points: award?.points ?? 0) }
             if let photo = state.seed.photos.first(where: { $0.id == id }) { journal.enqueue(photo, store: self) }
         }

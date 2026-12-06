@@ -40,7 +40,7 @@ struct OracleDrawer: View {
         .accessibilityIdentifier("oracle.drawer")
         .sensoryFeedback(.success, trigger: feedback) { _, _ in store.state.hapticsEnabled }
         .onAppear { model.prepareOracleForOpening(); store.oracleFocused = model.oracleStage == .thinking }
-        .onDisappear { voice.cancel(); store.oracleFocused = false }
+        .onDisappear { voice.cancel(); model.cancelSpokenSearch(); store.oracleFocused = false }
         .onChange(of: model.oracleStage) { _, stage in store.oracleFocused = stage == .thinking }
         .overlay { OracleEdgeVignette(focused: model.oracleStage == .thinking) }
         .onChange(of: scenePhase) { _, phase in
@@ -51,7 +51,10 @@ struct OracleDrawer: View {
         .task(id: model.oracleStage) {
             guard model.oracleStage == .thinking else { return }
             do {
-                try await Task.sleep(for: .milliseconds(reduceMotion ? 350 : 2100))
+                if model.pendingVoice != nil {
+                    guard await model.finishSpokenSearch() else { return }
+                }
+                await Task.yield()
                 try Task.checkCancellation()
                 withAnimation(reduceMotion ? nil : .smooth(duration: 0.4)) { model.finishOracleSearch() }
             } catch {
@@ -77,7 +80,7 @@ struct OracleDrawer: View {
                         .accessibilityIdentifier("discovery.prompt")
                 }
                 filterControls
-                if let error = model.persistenceError {
+                if let error = model.voiceSearchError ?? model.persistenceError {
                     Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red)
                 }
                 Button {
@@ -211,7 +214,7 @@ struct OracleDrawer: View {
                     Image(systemName: "checkmark.circle").font(.system(size: 38, weight: .light)).foregroundStyle(DiscoveryStyle.forest)
                         .padding(30).accessibilityLabel("You've reviewed everyone").accessibilityIdentifier("oracle.results.complete")
                 }
-                if let error = model.persistenceError { Text(error).font(.footnote).foregroundStyle(.red) }
+                if let error = model.voiceSearchError ?? model.persistenceError { Text(error).font(.footnote).foregroundStyle(.red) }
             }.padding(24).padding(.top, 12).padding(.bottom, 20)
         }.scrollIndicators(.hidden).accessibilityIdentifier("oracle.results")
     }

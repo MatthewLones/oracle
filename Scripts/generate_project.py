@@ -68,7 +68,7 @@ app_files, app_sources = source_files("MyApp")
 unit_files, unit_sources = source_files("MyAppTests")
 ui_files, ui_sources = source_files("MyAppUITests")
 resource_builds = []
-for path, kind in [("Resources/Media", "folder"), ("Resources/ref-images", "folder"), ("Resources/Licenses", "folder"),
+for path, kind in [("Resources/Media", "folder"), ("Resources/ref-images", "folder"), ("Resources/Licenses", "folder"), ("Resources/Maps", "folder"),
                    ("Resources/PrivacyInfo.xcprivacy", "text.xml"),
                    ("Resources/BookV2/TribeBook.usdz", "file"),
                    ("Resources/BookV2/TribeStudio.skybox", "folder.skybox"),

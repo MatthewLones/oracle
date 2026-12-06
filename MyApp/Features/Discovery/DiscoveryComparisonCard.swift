@@ -61,14 +61,18 @@ struct DiscoveryConfetti: View {
             Canvas { context, size in
                 guard !reduceMotion, t < 3 else { return }
                 let colours: [Color] = [DiscoveryStyle.forest, .orange, .mint, .yellow, .pink]
-                for index in 0..<55 {
-                    let angle = Double(index) * 2.39996
-                    let speed = 90 + discoveryRandom(index + 211) * 200
-                    let x = size.width / 2 + cos(angle) * speed * t
-                    let y = size.height * 0.28 + sin(angle) * speed * t + t * t * 110
+                for index in 0..<90 {
+                    let delay = discoveryRandom(index + 17) * 0.7
+                    let age = t - delay
+                    guard age >= 0 else { continue }
+                    let origin = discoveryRandom(index + 231) * size.width
+                    let drift = (discoveryRandom(index + 32) - 0.5) * 110
+                    let x = origin + sin(age * 2.4 + Double(index)) * 22 + drift * age
+                    let y = -24 - discoveryRandom(index + 19) * 65 + age * (105 + discoveryRandom(index + 51) * 120) + age * age * 65
                     var layer = context
-                    layer.opacity = max(0, 1 - t / 3)
-                    layer.translateBy(x: x, y: y); layer.rotate(by: .degrees(t * Double(index % 9 + 1) * 70))
+                    layer.opacity = min(1, age * 8) * max(0, 1 - max(0, age - 1.5) / 1.5)
+                    layer.translateBy(x: x, y: y); layer.rotate(by: .degrees(age * Double(index % 9 + 1) * 55))
+                    layer.scaleBy(x: 0.35 + abs(cos(age * 5 + Double(index))) * 0.65, y: 1)
                     layer.fill(Path(roundedRect: CGRect(x: -3, y: -5, width: 6, height: 10), cornerRadius: 1), with: .color(colours[index % colours.count]))
                 }
             }

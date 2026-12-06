@@ -158,4 +158,56 @@ import XCTest
         XCTAssertFalse(model.foundEntries.contains { $0.id == incoming.id })
     }
 
+    func testMultipliersAreBoundedPersistedAndNeverRewriteHistoricalAwards() throws {
+        let journal = ReflectionJournal(directory: folder())
+        let demo = try XCTUnwrap(journal.complete(ownerID: "matt", questionID: "small-moment", answerID: "demo", text: "A thoughtful moment."))
+        XCTAssertEqual(demo.basePoints, 40); XCTAssertEqual(demo.multiplier, 1.2); XCTAssertEqual(demo.points, 48)
+        XCTAssertTrue(demo.displayedMultiplierReason.contains("demo bonus"))
+        let low = try XCTUnwrap(journal.complete(ownerID: "matt", questionID: "feel-yourself", answerID: "low", duration: 2, qualityMultiplier: 0.2))
+        XCTAssertEqual(low.points, 40); XCTAssertEqual(low.multiplier, 1)
+        let high = try XCTUnwrap(journal.complete(ownerID: "matt", questionID: "quiet-gratitude", answerID: "high", duration: 3, qualityMultiplier: 9, qualityReason: "You connected a specific memory to a personal value."))
+        XCTAssertEqual(high.points, 80); XCTAssertEqual(high.multiplier, 2)
+        XCTAssertEqual(high.displayedMultiplierReason, "You connected a specific memory to a personal value.")
+        XCTAssertEqual(try JSONDecoder().decode(ReflectionAward.self, from: JSONEncoder().encode(high)).multiplierReason, high.multiplierReason)
+        let old = Data("{\"id\":\"old\",\"ownerID\":\"matt\",\"points\":65,\"previousTotal\":0,\"date\":\"2026-12-06T00:00:00Z\"}".utf8)
+        let decoded = try AppStore.decoder().decode(ReflectionAward.self, from: old)
+        XCTAssertEqual(decoded.points, 65); XCTAssertEqual(decoded.displayedMultiplier, 1)
+        XCTAssertNil(decoded.basePoints)
+    }
+    func testCallContextUsesOnlyTheActiveOwnersSavedReflections() throws {
+        let store = AppStore(persistenceURL: folder().appending(path: "state.json"), seed: AppStore.loadSeed())
+        _ = store.reflections.complete(ownerID: "matt", questionID: "small-moment", answerID: "mine", text: "My lake walk mattered.")
+        _ = store.reflections.complete(ownerID: "evan", questionID: "small-moment", answerID: "theirs", text: "Other account private answer.")
+        let data = try JSONEncoder().encode(OracleCallContext.make(store: store))
+        let text = String(decoding: data, as: UTF8.self)
+        XCTAssertTrue(text.contains("Matt Lones")); XCTAssertTrue(text.contains("lake walk"))
+        XCTAssertFalse(text.contains("Other account private"))
+        XCTAssertTrue(text.contains("demoPortrait"))
+    }
+
+    func testDailyStreakDeduplicatesDaysAllowsTodayAndBreaksAfterAMissedDay() throws {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Toronto"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 6, hour: 17)))
+        func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: now)! }
+        XCTAssertEqual(ReflectionStreak.current(dates: [day(0), day(0), day(-1), day(-2)], now: now, calendar: calendar), .init(count: 3, completedToday: true))
+        XCTAssertEqual(ReflectionStreak.current(dates: [day(-1), day(-2)], now: now, calendar: calendar), .init(count: 2, completedToday: false))
+        XCTAssertEqual(ReflectionStreak.current(dates: [day(-2), day(-3)], now: now, calendar: calendar).count, 0)
+        XCTAssertEqual(ReflectionStreak.current(dates: [day(1)], now: now, calendar: calendar).count, 0)
+        let spring = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 17)))
+        let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: spring))
+        XCTAssertEqual(ReflectionStreak.current(dates: [spring, yesterday], now: spring, calendar: calendar).count, 2)
+    }
+    func testStreakAdvancesOnceADayAndStaysWithItsAccountAndSavedAwards() throws {
+        let root = folder(); let journal = ReflectionJournal(directory: root)
+        let first = try XCTUnwrap(journal.complete(ownerID: "matt", questionID: "small-moment", answerID: "one", text: "A walk mattered."))
+        XCTAssertEqual(first.streakCount, 1); XCTAssertEqual(first.streakAdvanced, true)
+        let second = try XCTUnwrap(journal.complete(ownerID: "matt", answerID: "two", duration: 2))
+        XCTAssertEqual(second.streakCount, 1); XCTAssertEqual(second.streakAdvanced, false)
+        let restored = ReflectionJournal(directory: root)
+        XCTAssertEqual(restored.streak(for: "matt").count, 1)
+        XCTAssertEqual(restored.streak(for: "evan").count, 0)
+        _ = journal.complete(ownerID: "silent-call", answerID: "silent", duration: 2, countsForStreak: false)
+        XCTAssertEqual(journal.streak(for: "silent-call").count, 0)
+    }
+
 }

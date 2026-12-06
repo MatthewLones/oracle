@@ -56,6 +56,8 @@ final class OracleCallController {
         let requestID = UUID(); generation = requestID
         let preferences = OracleVoicePreferences.load(for: store.me.id)
         let accountID = store.me.id
+        let context = OracleCallContext.make(store: store)
+        let opening = question ?? store.availableReflectionQuestions.first
         startTask = Task {
             do {
                 let endpoint = try injectedEndpoint ?? OracleBackendEndpoint.current()
@@ -78,7 +80,8 @@ final class OracleCallController {
                 guard generation == requestID, !Task.isCancelled else { return }
                 guard allowed else { throw OracleCallError.message("Allow microphone access in Settings to start a call.") }
                 manifest = OracleCallManifest(id: UUID().uuidString, ownerID: accountID, date: Date(), preferences: preferences)
-                manifest?.questionID = question?.id; manifest?.questionText = question?.text
+                manifest?.questionID = opening?.id; manifest?.questionText = opening?.text
+                if let opening { store.reflections.remember(ownerID: accountID, questionID: opening.id) }
                 var request = URLRequest(url: endpoint.socket)
                 request.setValue("Bearer \(endpoint.token)", forHTTPHeaderField: "Authorization")
                 let connection = session.webSocketTask(with: request)
@@ -87,7 +90,8 @@ final class OracleCallController {
                 receiver = Task { await receive(connection, requestID: requestID) }
                 var settings: [String: Any] = ["type": "oracle.start", "voice": preferences.voice, "accent": preferences.accent,
                                                "speakingStyle": preferences.speakingStyle]
-                if let question { settings["question"] = question.text }
+                settings["caller"] = context.payload
+                if let opening { settings["question"] = opening.text }
                 try await send(settings, over: connection)
                 timeout = Task {
                     try? await Task.sleep(for: .seconds(28))

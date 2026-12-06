@@ -3,6 +3,32 @@ import XCTest
 
 @MainActor
 final class OracleDiscoveryTests: XCTestCase {
+
+    func testEveryUnrevealedFoundCardCanBeDeclinedIncludingMutualOutgoingApprovals() throws {
+        let url = temporaryURL()
+        let model = DiscoveryModel(persistenceURL: url)
+        let found = model.foundEntries
+        XCTAssertTrue(found.contains { $0.isReady && $0.initiatedByMe })
+        for entry in found { model.decline(entry.id) }
+        XCTAssertTrue(model.foundEntries.isEmpty)
+        let restored = DiscoveryModel(persistenceURL: url)
+        for entry in found { XCTAssertEqual(restored.entry(entry.id)?.disposition, .declined) }
+    }
+    func testSpokenSearchTransfersRecordingBeforeAwaitingTranscriptionAndCancelsCleanly() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".m4a")
+        try Data().write(to: file)
+        let voice = OracleVoiceInput(transcriber: { _ in "Someone for a lake walk" })
+        voice.audio.recordingURL = file; voice.audio.duration = 2; voice.audio.isRecording = true
+        XCTAssertTrue(voice.prepareToFinish()); XCTAssertFalse(voice.audio.isRecording)
+        let model = DiscoveryModel()
+        model.beginSpokenSearch(voice)
+        XCTAssertEqual(model.oracleStage, .thinking); XCTAssertTrue(model.pendingVoice === voice)
+        let submitted = await model.finishSpokenSearch(); XCTAssertTrue(submitted)
+        XCTAssertEqual(model.oracleSubmittedQuery, "Someone for a lake walk")
+        XCTAssertEqual(model.oracleStage, .thinking)
+        model.finishOracleSearch(); XCTAssertEqual(model.oracleStage, .results)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
     func testReviewConservativelyCleansVoiceWithoutChangingMeaning() {
         XCTAssertEqual(OracleQueryCleaner.clean("  um, uh, someone  who likes walks but not running  "),
                        "Someone who likes walks but not running")

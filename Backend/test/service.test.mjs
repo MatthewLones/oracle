@@ -18,7 +18,7 @@ test('session has the selected voice and style without profile history or remote
   assert.equal(value.store, false);
   assert.equal(value.input.length, 1);
   assert.equal(value.input[0].role, 'developer');
-  assert.match(value.input[0].content[0].text, /Say your name/);
+  assert.match(value.input[0].content[0].text, /moment from their day/);
   assert.match(value.instructions, /Australian/);
   assert.match(value.instructions, /confident/);
   assert.deepEqual(value.delegation.responses.tools, []);
@@ -32,7 +32,7 @@ test('unknown client settings cannot inject session instructions or models', () 
 test('future role guidance is independently configurable', () => {
   const value = makeSession({}, { ORACLE_ROLE_INSTRUCTIONS: 'Discuss reflections when asked.', ORACLE_REASONING_MODEL: 'test-model' });
   assert.match(value.instructions, /Discuss reflections when asked/);
-  assert.equal(value.delegation.responses.instructions, 'Discuss reflections when asked.');
+  assert.match(value.delegation.responses.instructions, /Discuss reflections when asked/);
   assert.equal(value.delegation.responses.model, 'test-model');
 });
 test('only the selected question is added to a call, without earlier answers', () => {
@@ -56,4 +56,20 @@ test('local configuration can acquire a newly entered key without restarting the
     assert.equal(readConfiguration(file, {}).OPENAI_API_KEY, 'sk-test-only');
     assert.equal(readConfiguration(file, { OPENAI_API_KEY: 'sk-environment' }).OPENAI_API_KEY, 'sk-environment');
   } finally { rmSync(folder, { recursive: true }); }
+});
+
+
+test('queued question and active caller context reach both the live voice and reasoning model', () => {
+  const value = makeSession({ question: 'What feels like home?', caller: { name: 'Matt Lones', username: 'mattlones', recentAnswers: [{ question: 'A good day?', answer: 'A lake walk with a friend.' }], demoPortrait: [{ topic: 'Values', text: 'Enjoys building products.' }] } }, {});
+  const opening = value.input[0].content[0].text;
+  assert.match(opening, /Matt/); assert.match(opening, /What feels like home/);
+  assert.doesNotMatch(opening, /Say your name/);
+  assert.match(value.instructions, /lake walk/);
+  assert.match(value.instructions, /explicitly fictional/);
+  assert.equal(value.delegation.responses.instructions, value.instructions);
+});
+test('caller context is bounded and ignores arbitrary unscoped history', () => {
+  const value = makeSession({ history: ['other account secret'], caller: { name: 'Matt', recentAnswers: Array(20).fill({ question: 'Q', answer: 'x'.repeat(5000) }), demoPortrait: Array(50).fill({ topic: 'Demo', text: 'y'.repeat(5000) }) } }, {});
+  assert.doesNotMatch(JSON.stringify(value), /other account secret/);
+  assert.ok(value.instructions.length < 17000);
 });

@@ -55,12 +55,11 @@ struct DiscoveryPromptOrb: View {
     private func toggleVoice() {
         OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
         if voice.audio.isRecording {
-            Task {
-                guard let transcript = await voice.finish() else { return }
-                model.oracleTranscript = transcript; model.prompt = transcript
-                model.reviewOracleQuery()
-                if model.submitOracleQuery() { openResults() }
-            }
+            guard voice.prepareToFinish() else { return }
+            model.beginSpokenSearch(voice)
+            // Ownership moves to the drawer before this page becomes inactive.
+            voice = OracleVoiceInput()
+            openResults()
         } else { Task { await voice.begin() } }
     }
 }

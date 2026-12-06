@@ -108,6 +108,31 @@ final class CaptureHardwareTests: XCTestCase {
         }
     }
 
+    func testImmediateRecordAndZoomRetainTheLatestGesture() async throws {
+        try requireCamera()
+        let camera = CaptureCamera()
+        try await withPreview(camera) { _, _ in
+            camera.prepare()
+            camera.setZoomFactor(1.8)
+            try await start(camera, video: true)
+            camera.startRecording() // Deliberately do not wait for the first preview frame.
+            camera.prepare() // A late warm-up must never reset an active session.
+            for zoom: CGFloat in [2.4, 1.3, 2.1, 1.6] { camera.setZoomFactor(zoom) }
+            await camera.waitForPendingOperations()
+            XCTAssertEqual(camera.zoomFactor, 1.6, accuracy: 0.05)
+            try await Task.sleep(for: .milliseconds(900))
+            XCTAssertEqual(camera.zoomFactor, 1.6, accuracy: 0.05)
+            let applied = await camera.currentDeviceZoomFactor()
+            XCTAssertEqual(try XCTUnwrap(applied), 1.6, accuracy: 0.05)
+            camera.stopRecording()
+            for _ in 0..<100 where camera.capturedMovie == nil && camera.error == nil { try await Task.sleep(for: .milliseconds(60)) }
+            XCTAssertNil(camera.error)
+            let url = try XCTUnwrap(camera.capturedMovie)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let duration = try await AVURLAsset(url: url).load(.duration).seconds
+            XCTAssertGreaterThan(duration, 0.3)
+        }
+    }
     func testStoppedVideoCanReleasePreviewAndRetake() async throws {
         try requireCamera()
         let camera = CaptureCamera()

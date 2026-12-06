@@ -109,9 +109,9 @@ struct HomeView: View {
                     AddMediaSheet(date: store.displayDate, videoOnly: true, initialPurpose: question == nil ? .dailyReflection : .note,
                         questionID: question?.id, questionText: question?.text, onSaved: {
                             if question == nil { onSaved() } else { receiveAward() }
-                        }, preparedCamera: camera).journalSheet().presentationDetents([.fraction(0.88), .large])
+                        }, preparedCamera: camera).journalSheet().presentationDetents(question == nil ? [.fraction(0.88), .large] : [.large])
                 case .reward(let award):
-                    ReflectionRewardSheet(award: award).journalSheet().presentationDetents([.height(470)])
+                    ReflectionRewardSheet(award: award).journalSheet().presentationDetents([.height(520)])
                 }
             }
             .alert("Oracle", isPresented: Binding(get: { call.errorMessage != nil || memo.errorMessage != nil }, set: {

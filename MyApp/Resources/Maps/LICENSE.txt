@@ -1,0 +1,16 @@
+Toronto venue map geometry
+© OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+
+The *.json files in this directory are an extracted database made available
+under the Open Data Commons Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Each file records its source data date. Coordinates are projected into local
+metres around the venue and rounded to 0.1 m. Building heights use mapped height
+or mapped floor count; a 9.6 m estimate is used where neither is available.
+Road widths are illustrative by highway class. This is a stylized venue preview,
+not a navigation map. The native renderer is independent of map-provider SDKs.
+
+Regenerate intentionally using Scripts/generate_toronto_maps.py. Raw OSM way IDs
+are retained to make source geometry traceable. Source coordinates use WGS84.

@@ -24,7 +24,7 @@ struct OracleProfileCard: View {
             VStack(spacing: 22) {
                 statistic("Total recordings", value: String(recordings.count), identifier: "count")
                 statistic("Minutes recorded", value: (recordedSeconds / 60).formatted(.number.precision(.fractionLength(0...1))), identifier: "minutes")
-                statistic("Recording streak", value: String(ProfileRecordingStatistics.streak(for: recordings, now: store.displayDate)), identifier: "streak")
+                statistic(isMe ? "Reflection streak" : "Recording streak", value: String(isMe ? store.reflections.streak(for: person.id).count : ProfileRecordingStatistics.streak(for: recordings, now: store.displayDate)), identifier: "streak")
             }.padding(.horizontal, 24)
                 .padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 255)
                 .background(.white, in: RoundedRectangle(cornerRadius: 28))

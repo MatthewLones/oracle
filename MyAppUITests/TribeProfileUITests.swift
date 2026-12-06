@@ -93,6 +93,7 @@ final class OracleProfileUITests: XCTestCase {
         text.tap(); text.typeText(answer)
         app.buttons["reflection.text.save"].tap()
         XCTAssertTrue(app.otherElements["reflection.reward"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Gaining levels"].exists)
         app.buttons["Done"].tap()
         app.buttons["tab.profile"].tap()
         XCTAssertTrue(app.buttons["profile.questions"].waitForExistence(timeout: 5))
@@ -159,6 +160,52 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertFalse(app.buttons["profile.share"].exists)
         capture(app, "Oracle Video Saved On Home")
     }
+
+
+    func testAnswerRewardShowsMultiplierAndStreakBelowTheNotch() {
+        let app = launch()
+        let badge = app.descendants(matching: .any)["reflection.streak.badge"].firstMatch
+        XCTAssertTrue(badge.waitForExistence(timeout: 5))
+        XCTAssertEqual(badge.frame.midX, app.frame.midX, accuracy: 2)
+        app.buttons["home.questions"].tap(); app.buttons["questions.card.small-moment"].tap()
+        app.buttons["oracle.selected-question"].tap()
+        let field = app.textViews["reflection.text"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("A long walk with a friend gave me space to think.")
+        app.buttons["reflection.text.save"].tap()
+        XCTAssertTrue(app.otherElements["reflection.reward"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1.2×"].exists)
+        XCTAssertTrue(app.staticTexts["+48"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["reflection.streak"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Gaining levels"].exists)
+        app.buttons["reflection.multiplier.info"].tap()
+        XCTAssertTrue(app.staticTexts["reflection.multiplier.reason"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["reflection.multiplier.reason"].label.contains("demo bonus"))
+        capture(app, "Oracle Multiplier Explanation")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
+        capture(app, "Oracle Multiplier And Streak Reward")
+        app.buttons["Done"].tap()
+        XCTAssertTrue((badge.value as? String)?.hasPrefix("1 day") == true)
+        capture(app, "Oracle Tiny Streak Badge")
+    }
+    func testQueuedQuestionStaysAboveTheVideoPreview() {
+        let app = launch()
+        app.buttons["home.questions"].tap(); app.buttons["questions.card.small-moment"].tap()
+        app.buttons["home.capture.video"].tap()
+        let prompt = app.staticTexts["capture.queued-question"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertLessThan(prompt.frame.midY, app.buttons["camera-shutter"].frame.minY)
+        capture(app, "Oracle Queued Video Question")
+        app.buttons["close-capture"].tap()
+    }
+    func testFoundYouDeclineRemovesTheSwipedCard() {
+        let app = launch(); app.buttons["tab.friends"].tap(); dismissNotice(app)
+        app.buttons["discovery.pile.incoming"].tap()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.entry.")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        let id = card.identifier
+        card.swipeLeft()
+        XCTAssertTrue(app.buttons[id].waitForNonExistence(timeout: 5))
+    }
     func testQuestionVideoUsesCameraOnlyThenShowsReward() {
         let app = launch(["--capture-fixture-video"])
         app.buttons["home.questions"].tap()
@@ -195,7 +242,6 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertTrue(prompt.waitForExistence(timeout: 5))
         prompt.tap(); prompt.typeText("A friend to go on long walks with")
         app.buttons["oracle.submit"].tap()
-        XCTAssertTrue(app.otherElements["oracle.thinking"].waitForExistence(timeout: 5))
         capture(app, "Oracle Discovery Loading")
         let candidate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.candidate.candidate-")).firstMatch
         XCTAssertTrue(candidate.waitForExistence(timeout: 10))

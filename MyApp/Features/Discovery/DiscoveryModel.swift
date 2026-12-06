@@ -154,6 +154,8 @@ final class DiscoveryModel {
     private(set) var oracleCandidateSeeds: [Int] = [] { didSet { save() } }
     private(set) var passedCandidateIDs: Set<String> = [] { didSet { save() } }
     private(set) var notifiedMatchIDs: Set<String> = [] { didSet { save() } }
+    @ObservationIgnored var pendingVoice: OracleVoiceInput?
+    var voiceSearchError: String?
     private(set) var persistenceError: String?
     private var demoSeedVersion = 0
     private var searchBatchID: String?
@@ -297,6 +299,30 @@ final class DiscoveryModel {
             .filter { !excluded.contains($0.id) }
     }
 
+    func beginSpokenSearch(_ voice: OracleVoiceInput) {
+        pendingVoice?.cancel()
+        pendingVoice = voice; voiceSearchError = nil
+        prompt = ""; oracleTranscript = ""
+        oracleStage = .thinking
+    }
+    func finishSpokenSearch() async -> Bool {
+        guard let voice = pendingVoice else { return false }
+        let transcript = await voice.finish()
+        guard pendingVoice === voice, !Task.isCancelled else { return false }
+        pendingVoice = nil
+        guard let transcript, !transcript.isEmpty else {
+            voiceSearchError = voice.error ?? "Try recording again, or type your search."
+            oracleStage = .compose
+            return false
+        }
+        oracleTranscript = transcript; prompt = transcript
+        return submitOracleQuery()
+    }
+    func cancelSpokenSearch() {
+        pendingVoice?.cancel(); pendingVoice = nil
+        if oracleStage == .thinking { oracleStage = prompt.isEmpty ? .compose : .review }
+    }
+
     func reviewOracleQuery() {
         prompt = OracleQueryCleaner.clean(prompt)
         guard !prompt.isEmpty else { return }
@@ -383,8 +409,8 @@ final class DiscoveryModel {
         entries[index].approvedByMe = true
     }
     func decline(_ id: String) {
-        guard let index = entries.firstIndex(where: { $0.id == id }), !entries[index].initiatedByMe,
-              !entries[index].isReady else { return }
+        guard let index = entries.firstIndex(where: { $0.id == id }),
+              !entries[index].revealed, entries[index].disposition == .pending else { return }
         entries[index].disposition = .declined
     }
     func revoke(_ id: String) {

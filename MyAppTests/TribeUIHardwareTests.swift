@@ -352,7 +352,7 @@ import XCTest
     }
     func testOracleLiveGreetingThroughConfiguredMacOnPhone() async throws {
         let id = "oracle-hardware-check-\(UUID().uuidString)"
-        let person = Person(id: id, name: "Audio check", username: "audio-check", avatar: "", homebase: "")
+        let person = Person(id: id, name: "Matt Lones", username: "mattlones", avatar: "", homebase: "")
         let seed = SeedData(currentUserID: id, people: [person], photos: [], messages: [], friendIDs: [])
         let persistence = FileManager.default.temporaryDirectory.appending(path: id).appending(path: "state.json")
         let store = AppStore(persistenceURL: persistence, seed: seed)
@@ -369,15 +369,17 @@ import XCTest
                 }
             }
         }
-        controller.toggle(store: store)
+        controller.toggle(store: store, question: QuestionMasterLibrary.question("quiet-gratitude"))
         for _ in 0..<260 where controller.phase == .connecting { try await Task.sleep(for: .milliseconds(100)) }
         guard controller.phase == .active else {
             XCTFail("\(controller.errorMessage ?? "Audio must connect.") \(controller.diagnosticCode ?? "")")
             return
         }
         var peak = 0.0
-        for _ in 0..<80 { try await Task.sleep(for: .milliseconds(100)); peak = max(peak, controller.assistantLevel) }
+        for _ in 0..<140 { try await Task.sleep(for: .milliseconds(100)); peak = max(peak, controller.assistantLevel) }
         XCTAssertGreaterThan(peak, 0.01, "The orb meter must use actual rendered speaker audio.")
+        let opening = controller.fragments.filter { $0.speaker == .assistant }.map(\.text).joined().lowercased()
+        XCTAssertTrue(opening.contains("matt")); XCTAssertTrue(opening.contains("grateful") || opening.contains("thankful"))
         let routes = AVAudioSession.sharedInstance().currentRoute.outputs.map { $0.portType.rawValue }
         print("Oracle live output route: \(routes)")
         XCTAssertTrue(AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }, "The built-in speaker should be used for calls: \(routes)")

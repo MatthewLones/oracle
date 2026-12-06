@@ -88,6 +88,7 @@ struct ReflectionRewardSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var progress = 0.0
     @State private var arrived = false
+    @State private var showingMultiplierReason = false
     private var tier: ReflectionTier { .current(points: award.total) }
     var body: some View {
         VStack(spacing: 22) {
@@ -109,7 +110,30 @@ struct ReflectionRewardSheet: View {
                 Spacer()
                 tierLabel(tier.next)
             }.padding(.horizontal, 30)
-            Text("Gaining levels").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+            HStack(spacing: 9) {
+                if let base = award.basePoints { Text("\(base) pts").foregroundStyle(.secondary) }
+                Button { showingMultiplierReason = true } label: {
+                    HStack(spacing: 5) {
+                        Text("\(award.displayedMultiplier.formatted(.number.precision(.fractionLength(1))))×")
+                            .font(.system(size: 15, weight: .semibold))
+                            .accessibilityIdentifier("reflection.multiplier")
+                        Image(systemName: "info.circle").font(.system(size: 12))
+                    }.foregroundStyle(DiscoveryStyle.forest).padding(.vertical, 8)
+                }.buttonStyle(.plain).accessibilityLabel("Why this multiplier")
+                    .accessibilityIdentifier("reflection.multiplier.info")
+                    .popover(isPresented: $showingMultiplierReason) {
+                        Text(award.displayedMultiplierReason).font(.system(size: 14)).lineSpacing(4)
+                            .padding(20).frame(width: 280).presentationCompactAdaptation(.popover)
+                            .accessibilityIdentifier("reflection.multiplier.reason")
+                    }
+                if award.streakAdvanced == true, let count = award.streakCount, count > 0 {
+                    Text("·").foregroundStyle(.tertiary)
+                    Label("\(count)", systemImage: "flame.fill")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(DiscoveryStyle.forest)
+                        .accessibilityLabel("\(count)-day streak")
+                        .accessibilityIdentifier("reflection.streak")
+                }
+            }.font(.system(size: 13))
             Button("Done") { dismiss() }.buttonStyle(DiscoveryNeutralButton()).padding(.horizontal, 28)
         }.padding(.top, 28).padding(.bottom, 26).background(JournalStyle.background)
             .accessibilityElement(children: .contain).accessibilityIdentifier("reflection.reward")

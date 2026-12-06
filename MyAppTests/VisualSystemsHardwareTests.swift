@@ -36,6 +36,31 @@ import XCTest
         XCTAssertLessThanOrEqual(renderer.gpuFrameDurations.count, previous+3, "Pausing must stop continuous GPU work.")
         #endif
     }
+    func testVenueMapsContainRealGeographyAtEveryCuratedCoordinate() throws {
+        for adventure in TorontoAdventure.all {
+            let geometry = try XCTUnwrap(TorontoMapGeometry.load(adventure.id))
+            XCTAssertEqual(geometry.id, adventure.id)
+            XCTAssertEqual(geometry.latitude, adventure.coordinate.latitude, accuracy: 0.000001)
+            XCTAssertEqual(geometry.longitude, adventure.coordinate.longitude, accuracy: 0.000001)
+            XCTAssertGreaterThan(geometry.features.count, 15)
+            XCTAssertTrue(geometry.features.contains { $0.kind == "road" })
+            XCTAssertTrue(geometry.features.contains { $0.kind == "building" })
+            XCTAssertTrue(geometry.features.allSatisfy { $0.points.allSatisfy { $0.count == 2 && $0.allSatisfy(\.isFinite) } })
+        }
+        let tiff = try XCTUnwrap(TorontoMapGeometry.load("tiff"))
+        XCTAssertTrue(tiff.features.contains { $0.name == "King Street West" })
+        XCTAssertTrue(tiff.features.contains { $0.name == "John Street" })
+    }
+    func testOracleTorontoMapRendersRealPitchedBuildings() async throws {
+        for id in ["tiff", "allan"] {
+            let adventure = try XCTUnwrap(TorontoAdventure.all.first { $0.id == id })
+            let rendered = await TorontoMapSnapshots.shared.image(for: adventure, size: CGSize(width: 340, height: 210))
+            let image = try XCTUnwrap(rendered)
+            XCTAssertGreaterThan(image.size.width, 300)
+            XCTAssertGreaterThan(image.pngData()?.count ?? 0, 12000, "Real streets and buildings must render, not a blank placeholder.")
+            let attachment = XCTAttachment(image: image); attachment.name = "Oracle Paper City \(id)"; attachment.lifetime = .keepAlways; add(attachment)
+        }
+    }
     func testMapboxRendersTheCustomStyleOnTheIPhone() async throws {
         #if targetEnvironment(simulator)
         throw XCTSkip("Physical map rendering is checked separately.")
