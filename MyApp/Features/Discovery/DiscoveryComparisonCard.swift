@@ -9,11 +9,15 @@ struct DiscoveryComparisonCard: View {
     private var otherID: String { personID ?? TorontoAdventure.personID(seed: seed, excluding: store.me.id) }
     var body: some View {
         VStack(spacing: 0) {
+            if let friend = OraclePortrait.mutualFriend(otherID, store: store) {
+                Label("Knows \(friend.name)", systemImage: "person.2").font(.system(size: 12, weight: .medium))
+                    .padding(.bottom, 14).accessibilityIdentifier("discovery.mutual")
+            }
             HStack(alignment: .top, spacing: 0) {
-                side("You", caption: "Shared with them", text: TorontoAdventure.summary(for: store.me.id))
+                side("You", caption: "Shared with them", text: OraclePortrait.comparison(store.me.id))
                 Rectangle().fill(DiscoveryStyle.ink.opacity(0.18)).frame(width: 0.6)
-                side("Them", caption: "Shared with you", text: TorontoAdventure.summary(for: otherID))
-            }.frame(minHeight: 280)
+                side("Them", caption: "Shared with you", text: OraclePortrait.comparison(otherID))
+            }.frame(height: 380)
                 .background(JournalStyle.surface, in: RoundedRectangle(cornerRadius: 23))
                 .overlay(RoundedRectangle(cornerRadius: 23).stroke(JournalStyle.line, lineWidth: 0.8))
                 .shadow(color: .black.opacity(0.08), radius: 18, y: 9)
@@ -27,8 +31,8 @@ struct DiscoveryComparisonCard: View {
         VStack(alignment: .leading, spacing: 13) {
             Text(title).font(JournalStyle.heading(28)).tracking(-0.5)
             Text(caption).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-            Text(text).font(.system(size: 13)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            ScrollView { Text(text).font(.system(size: 13)).lineSpacing(4).fixedSize(horizontal: false, vertical: true) }.frame(minHeight: 220)
+                .accessibilityIdentifier("discovery.comparison.\(title.lowercased())")
         }.padding(17).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     private func seal(isMe: Bool, approved: Bool) -> some View {

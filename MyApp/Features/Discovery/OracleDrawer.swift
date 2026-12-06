@@ -195,19 +195,17 @@ struct OracleDrawer: View {
 
     private var results: some View {
         ScrollView {
-            VStack(spacing: 28) {
+            LazyVStack(spacing: 28) {
                 Text(model.oracleSubmittedQuery).font(JournalStyle.heading(27)).tracking(-0.4)
                     .multilineTextAlignment(.center).padding(.horizontal, 12)
-                ForEach(model.oracleResults) { candidate in
-                    ArcSwipeCard(leftSymbol: "xmark", rightSymbol: "checkmark", leftLabel: "Pass", rightLabel: "Approve", onSwipe: { right in
-                        let saved = right ? model.reachOut(to: candidate) != nil : model.pass(candidate)
-                        if saved { feedback += 1 }; return saved
-                    }) {
-                        Button { path.append(candidate) } label: {
-                            DiscoveryPreviewCard(seed: candidate.seed, story: TorontoAdventure.summary(for: TorontoAdventure.personID(seed: candidate.seed, excluding: store.me.id)))
-                        }.buttonStyle(.plain).accessibilityLabel("Review possible connection")
-                            .accessibilityIdentifier("discovery.candidate.\(candidate.id)")
-                    }.id(candidate.id)
+                ForEach(Array(model.oracleResults.enumerated()), id: \.element.id) { index, candidate in
+                    DiscoverySwipeCard(seed: candidate.seed,
+                        story: TorontoAdventure.summary(for: TorontoAdventure.personID(seed: candidate.seed, excluding: store.me.id)),
+                        identifier: "discovery.candidate.\(candidate.id)", leftTitle: "Pass", rightTitle: "Reach out",
+                        onTap: { path.append(candidate) },
+                        onLeft: { withAnimation { if model.pass(candidate) { feedback += 1 } } },
+                        onRight: { withAnimation { if model.reachOut(to: candidate) != nil { feedback += 1 } } })
+                        .modifier(DiscoveryScrollArrival(index: index)).id(candidate.id)
                 }
                 if model.oracleResults.isEmpty {
                     Image(systemName: "checkmark.circle").font(.system(size: 38, weight: .light)).foregroundStyle(DiscoveryStyle.forest)

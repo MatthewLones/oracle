@@ -314,6 +314,42 @@ import XCTest
         XCTAssertFalse(store.isCapturingMedia)
     }
 
+    func testOracleFullScreenVignetteAndMattProfileOnPhone() async throws {
+        let store = isolatedStore()
+        XCTAssertEqual(store.me.id, "matt")
+        XCTAssertEqual(store.me.name, "Matt Lones")
+        try await render(RootView().environment(store), name: "Oracle phone normal full screen") { view in
+            store.oracleFocused = true
+            try await Task.sleep(for: .milliseconds(500))
+            self.capture(view, name: "Oracle phone continuous edge vignette")
+            XCTAssertTrue(store.oracleFocused)
+        }
+        try await render(NavigationStack { ProfileView(personID: store.me.id) }.environment(store), name: "Oracle phone compact Matt profile") { view in
+            XCTAssertGreaterThan(view.bounds.width, 300)
+        }
+        try await render(NavigationStack { OracleKnowledgeView(person: store.me) }.environment(store), name: "Oracle phone Matt portrait chapters") { view in
+            XCTAssertGreaterThan(OraclePortrait.sections(store.me.id).count, 8)
+        }
+        try await render(NavigationStack { DiscoveryCardFlow(model: DiscoveryModel(), entryID: "demo-0") }.environment(store), name: "Oracle phone deeper comparison") { view in
+            let image = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in view.drawHierarchy(in: view.bounds, afterScreenUpdates: true) }
+            let cg = try XCTUnwrap(image.cgImage)
+            let data = try XCTUnwrap(cg.dataProvider?.data)
+            let bytes = try XCTUnwrap(CFDataGetBytePtr(data))
+            let scale = image.scale
+            var ink = 0, count = 0
+            // Body copy area, excluding headings, divider, seals and controls.
+            for y in Int(220 * scale)..<Int(370 * scale) {
+                for x in Int(45 * scale)..<Int(165 * scale) {
+                    let pixel = y * cg.bytesPerRow + x * (cg.bitsPerPixel / 8)
+                    if bytes[pixel] < 110 && bytes[pixel + 1] < 110 && bytes[pixel + 2] < 110 { ink += 1 }
+                    count += 1
+                }
+            }
+            XCTAssertGreaterThan(Double(ink) / Double(count), 0.008, "Comparison body copy must actually draw through the flip container.")
+
+        }
+        try await render(WrappedDiscoveryCard(person: store.person("evan")!, name: "Matt", open: {}).padding(22).environment(store), name: "Oracle phone personalised note") { _ in }
+    }
     func testOracleLiveGreetingThroughConfiguredMacOnPhone() async throws {
         let id = "oracle-hardware-check-\(UUID().uuidString)"
         let person = Person(id: id, name: "Audio check", username: "audio-check", avatar: "", homebase: "")

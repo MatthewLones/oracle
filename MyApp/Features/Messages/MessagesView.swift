@@ -97,6 +97,7 @@ struct ConversationView: View {
     let replyToPhotoID: String?
     @Environment(AppStore.self) private var store
     @State private var draft = ""
+    @State private var draftActivity: TorontoAdventure?
     @State private var sharingPhoto = false
     @State private var referencedPhotoID: String?
     @State private var voice = ChatVoiceRecorder()
@@ -136,6 +137,7 @@ struct ConversationView: View {
         .onAppear {
             let key = "\(store.me.id)|\(personID)"
             if draft.isEmpty, let plan = store.conversationDrafts.removeValue(forKey: key) { draft = plan; focused = true }
+            if let plan = store.activityDrafts.removeValue(forKey: key) { draftActivity = plan }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         .navigationBarTitleDisplayMode(.inline)
@@ -201,6 +203,10 @@ struct ConversationView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("message.reference.\(photo.id)")
                 }
+                if let activity = message.activity {
+                    Link(destination: activity.url) { TorontoActivityAttachmentView(adventure: activity) }.buttonStyle(.plain)
+                        .accessibilityIdentifier("message.activity.\(message.id)")
+                }
                 if !message.text.isEmpty {
                     Text(message.text).font(.system(size: 17)).padding(.horizontal, 14).padding(.vertical, 10)
                         .foregroundStyle(sent ? JournalStyle.background : Color.primary)
@@ -229,6 +235,13 @@ struct ConversationView: View {
 
     private var composer: some View {
         VStack(spacing: 8) {
+            if let activity = draftActivity {
+                HStack(alignment: .top) {
+                    TorontoActivityAttachmentView(adventure: activity)
+                    Button { draftActivity = nil } label: { Image(systemName: "xmark").frame(width: 36, height: 36) }
+                        .buttonStyle(.plain).accessibilityLabel("Remove activity").accessibilityIdentifier("message.activity.remove")
+                }.padding(.horizontal, 14).accessibilityElement(children: .contain).accessibilityIdentifier("message.draft-activity")
+            }
             if let reference = referencedPhotoID, let photo = store.photo(reference), photo.ownerID == personID {
                 HStack(spacing: 10) {
                     PostReferenceCard(photo: photo)
@@ -270,7 +283,7 @@ struct ConversationView: View {
                     TextField("Send a message…", text: $draft, axis: .vertical)
                         .font(.system(size: 17)).lineLimit(1...5).focused($focused)
                         .accessibilityIdentifier("message-input")
-                    if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if draftActivity != nil || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Button(action: send) {
                             Image(systemName: "arrow.up.circle.fill").font(.system(size: 27))
                         }.buttonStyle(.plain).accessibilityLabel("Send message").accessibilityIdentifier("send-message")
@@ -303,8 +316,9 @@ struct ConversationView: View {
 
     private func send() {
         let reference = referencedPhotoID.flatMap { id in store.photo(id)?.ownerID == personID ? id : nil }
-        store.sendMessage(draft, to: personID, replyToPhotoID: reference)
-        draft = ""; referencedPhotoID = nil
+        if store.sendMessage(draft, to: personID, replyToPhotoID: reference, activity: draftActivity) != nil {
+            draft = ""; referencedPhotoID = nil; draftActivity = nil
+        }
     }
 
     private var validReference: String? {

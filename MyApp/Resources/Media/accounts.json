@@ -1,5 +1,5 @@
 {
-  "currentUserID": "evan",
+  "currentUserID": "matt",
   "people": [
     {
       "id": "evan",
@@ -52,8 +52,8 @@
     },
     {
       "id": "matt",
-      "name": "Matt",
-      "username": "matt",
+      "name": "Matt Lones",
+      "username": "mattlones",
       "avatar": "Accounts/matt/avatar.jpg",
       "homebase": ""
     },

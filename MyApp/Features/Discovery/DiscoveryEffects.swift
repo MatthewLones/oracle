@@ -104,6 +104,7 @@ struct DiscoveryGrain: View {
 struct DiscoveryFlipFace: ViewModifier, Animatable {
     var angle: Double
     var back = false
+    var bendsPaper = true
     var animatableData: Double {
         get { angle }
         set { angle = newValue }
@@ -111,10 +112,16 @@ struct DiscoveryFlipFace: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         let faceAngle = back ? angle - 180 : angle
         let visible = abs(faceAngle) < 90
-        content
-            .distortionEffect(ShaderLibrary.discoveryCardWarp(.boundingRect, .float(Float(sin(angle * .pi / 180)))),
-                              maxSampleOffset: CGSize(width: 24, height: 16))
-            .opacity(visible ? 1 : 0)
+        Group {
+            if bendsPaper {
+                content.distortionEffect(ShaderLibrary.discoveryCardWarp(.boundingRect, .float(Float(sin(angle * .pi / 180)))),
+                                         maxSampleOffset: CGSize(width: 24, height: 16))
+            } else {
+                // Native scroll surfaces cannot participate in a distortion shader.
+                // They still turn in perspective with the same face visibility.
+                content
+            }
+        }.opacity(visible ? 1 : 0)
             .rotation3DEffect(.degrees(faceAngle), axis: (x: 0.12, y: 1, z: 0), perspective: 0.65)
     }
 }

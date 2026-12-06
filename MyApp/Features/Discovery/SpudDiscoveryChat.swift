@@ -39,6 +39,7 @@ struct DiscoveryBrowserDrawer: View {
     let model: DiscoveryModel
     let mode: DiscoveryDrawer
     var onMessage: (Person) -> Void
+    var noticeIDs: [String] = []
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var path: [Destination] = []
@@ -47,7 +48,7 @@ struct DiscoveryBrowserDrawer: View {
     @State private var feedback = 0
 
     private enum Destination: Hashable {
-        case entry(String), candidate(DiscoveryCandidate)
+        case entry(String, Bool), candidate(DiscoveryCandidate)
     }
     private var title: String {
         switch mode {
@@ -55,6 +56,7 @@ struct DiscoveryBrowserDrawer: View {
         case .incoming: "Found You"
         case .outgoing: "Waiting On"
         case .match: "Your discovery"
+        case .notice: "New connections"
         default: "Discover"
         }
     }
@@ -83,8 +85,8 @@ struct DiscoveryBrowserDrawer: View {
             .navigationDestination(for: Destination.self) { destination in
                 Group {
                     switch destination {
-                    case .entry(let id):
-                        DiscoveryCardFlow(model: model, entryID: id, onMessage: onMessage)
+                    case .entry(let id, let wrap):
+                        DiscoveryCardFlow(model: model, entryID: id, onMessage: onMessage, beginWrapping: wrap)
                     case .candidate(let candidate):
                         candidateDetail(candidate)
                     }
@@ -128,19 +130,24 @@ struct DiscoveryBrowserDrawer: View {
                         empty("No more discoveries", detail: "Try changing your Filters.")
                     }
                 } else {
-                    let entries = isReadyQueue ? model.readyEntries : outgoing ? model.pending(outgoing: true) : model.foundEntries
-                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                    let entries = noticeIDs.isEmpty ? (isReadyQueue ? model.readyEntries : outgoing ? model.pending(outgoing: true) : model.foundEntries) : noticeIDs.compactMap { model.entry($0) }.filter { !$0.revealed && $0.disposition == .pending }
+                    let ordered = noticeIDs.isEmpty ? entries : entries.filter { $0.initiatedByMe } + entries.filter { !$0.initiatedByMe }
+                    ForEach(Array(ordered.enumerated()), id: \.element.id) { index, entry in
+                        if !noticeIDs.isEmpty && (index == 0 || ordered[index - 1].initiatedByMe != entry.initiatedByMe) {
+                            Text(entry.initiatedByMe ? "These people have approved your request" : "These people found you")
+                                .font(JournalStyle.heading(28)).tracking(-0.6).frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         DiscoverySwipeCard(seed: entry.seed, story: TorontoAdventure.summary(for: TorontoAdventure.personID(seed: entry.seed, excluding: store.me.id)),
-                                           ready: entry.isReady, revealed: entry.revealed,
+                                           ready: false, revealed: entry.revealed,
                                            identifier: "discovery.entry.\(entry.id)",
-                                           leftTitle: entry.isReady ? nil : outgoing ? "Revoke" : "Decline",
-                                           rightTitle: !entry.isReady && !outgoing ? "Approve" : nil,
+                                           leftTitle: outgoing ? "Revoke" : "Decline",
+                                           rightTitle: !outgoing ? (entry.isReady ? "Open" : "Approve") : nil,
                                            visibleRevoke: outgoing && !entry.isReady,
-                                           onTap: { path.append(.entry(entry.id)) },
+                                           onTap: { path.append(.entry(entry.id, false)) },
                                            onLeft: {
                             withAnimation { if outgoing { model.revoke(entry.id) } else { model.decline(entry.id) } }
                             feedback += 1
-                        }, onRight: { model.approve(entry.id); feedback += 1 })
+                        }, onRight: { model.approve(entry.id); feedback += 1; path.append(.entry(entry.id, true)) })
                             .modifier(DiscoveryScrollArrival(index: index)).id(entry.id)
                     }
                     if entries.isEmpty {
@@ -196,6 +203,7 @@ struct DiscoveryPreviewCard: View {
     var revealed = false
     var interactive = false
     var hasRevoke = false
+    @Environment(AppStore.self) private var store
 
     var body: some View {
         Group {
@@ -217,6 +225,10 @@ struct DiscoveryPreviewCard: View {
                     }
                 }.padding(.trailing, hasRevoke ? 36 : 0)
             }
+            if let friend = OraclePortrait.mutualFriend(TorontoAdventure.personID(seed: seed, excluding: store.me.id), store: store) {
+                Label("Knows \(friend.name)", systemImage: "person.2").font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(DiscoveryStyle.forest)
+            }
             Text(story).font(.system(size: 14)).lineSpacing(4).multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }.padding(21).frame(maxWidth: .infinity, alignment: .leading)
@@ -227,7 +239,7 @@ struct DiscoveryPreviewCard: View {
 }
 
 
-private struct DiscoverySwipeCard: View {
+struct DiscoverySwipeCard: View {
     let seed: Int
     let story: String
     var ready = false
@@ -259,9 +271,9 @@ private struct DiscoverySwipeCard: View {
 
     private var actionHints: some View {
         HStack {
-            if let rightTitle { Label(rightTitle, systemImage: "checkmark").foregroundStyle(DiscoveryStyle.green) }
+            if translation.width > 14, let rightTitle { Label(rightTitle, systemImage: "checkmark").foregroundStyle(DiscoveryStyle.green) }
             Spacer()
-            if let leftTitle { Label(leftTitle, systemImage: "xmark").foregroundStyle(.secondary) }
+            if translation.width < -14, let leftTitle { Label(leftTitle, systemImage: "xmark").foregroundStyle(.secondary) }
         }.font(.system(size: 14, weight: .semibold)).padding(24)
             .opacity(min(1.0, Double(abs(translation.width)) / 65.0))
     }

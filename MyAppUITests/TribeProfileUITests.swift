@@ -17,9 +17,9 @@ final class OracleProfileUITests: XCTestCase {
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
     private func dismissNotice(_ app: XCUIApplication) {
-        if app.otherElements["discovery.notice"].waitForExistence(timeout: 2) {
-            capture(app, "Oracle Discovery Notice")
-            app.buttons["discovery.notice.close"].tap()
+        if app.buttons["discovery.drawer.close"].waitForExistence(timeout: 2) {
+            capture(app, "Oracle Discovery Batch")
+            app.buttons["discovery.drawer.close"].tap()
         }
     }
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
@@ -150,6 +150,15 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertTrue(app.buttons["play-audio"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["oracle.transcript.user"].exists)
     }
+    func testVideoSaveKeepsOracleSelectedAndStillAcknowledgesSave() {
+        let app = launch(["--capture-fixture-video"])
+        app.buttons["home.capture.video"].tap()
+        XCTAssertTrue(app.staticTexts["Saved to profile"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["oracle.record"].isHittable)
+        XCTAssertTrue(app.buttons["tab.home"].isSelected)
+        XCTAssertFalse(app.buttons["profile.share"].exists)
+        capture(app, "Oracle Video Saved On Home")
+    }
     func testQuestionVideoUsesCameraOnlyThenShowsReward() {
         let app = launch(["--capture-fixture-video"])
         app.buttons["home.questions"].tap()
@@ -221,8 +230,9 @@ final class OracleProfileUITests: XCTestCase {
     func testDiscoveryUnwrapShowsProfileCardAndActivityWithoutBook() {
         let app = launch()
         app.buttons["tab.friends"].tap()
-        XCTAssertTrue(app.buttons["discovery.notice.open"].waitForExistence(timeout: 5))
-        app.buttons["discovery.notice.open"].tap()
+        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.entry.")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        entry.tap()
         XCTAssertTrue(app.otherElements["discovery.comparison"].waitForExistence(timeout: 5))
         capture(app, "Oracle Shared Comparison")
         app.buttons["discovery.ready-to-unwrap"].tap()
@@ -255,7 +265,11 @@ final class OracleProfileUITests: XCTestCase {
         plan.tap()
         let draft = app.textFields["message-input"]
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
-        XCTAssertTrue((draft.value as? String)?.hasPrefix("Want to check out ") == true)
+        XCTAssertTrue(app.descendants(matching: .any)["message.draft-activity"].firstMatch.exists)
+        XCTAssertEqual(draft.value as? String, "Send a message…")
+        app.buttons["send-message"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "message.activity.")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["message.draft-activity"].firstMatch.exists)
         capture(app, "Oracle Toronto Plan Chat Draft")
     }
     func testProfileKnowledgeCardStatsIntegrationsAndVoiceSettings() {
@@ -280,6 +294,57 @@ final class OracleProfileUITests: XCTestCase {
         let integrations = app.buttons["profile.integrations"]
         scrollTo(integrations, in: app); integrations.tap()
         XCTAssertTrue(app.staticTexts["No connections"].waitForExistence(timeout: 5))
+    }
+    func testMattProfileHasExpandablePortraitNotesAndSources() {
+        let app = launch()
+        app.buttons["tab.profile"].tap()
+        XCTAssertEqual(app.staticTexts["profile.username"].label, "mattlones")
+        XCTAssertTrue(app.staticTexts["Matt Lones"].exists)
+        let more = app.buttons["profile.knowledge.more"]
+        scrollTo(more, in: app); capture(app, "Oracle Compact Matt Profile"); more.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["profile.knowledge.full"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Early years")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "As a child, Matt")).firstMatch.waitForExistence(timeout: 5))
+        capture(app, "Oracle Detailed Matt Portrait")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let notes = app.buttons["profile.notes.more"]
+        scrollTo(notes, in: app); notes.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["profile.notes.full"].firstMatch.waitForExistence(timeout: 5))
+        capture(app, "Oracle Full Notes History")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let sources = app.buttons["profile.sources.more"]
+        scrollTo(sources, in: app); sources.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["profile.sources.full"].firstMatch.waitForExistence(timeout: 5))
+        capture(app, "Oracle Full Source History")
+    }
+    func testBothComparisonColumnsScrollThroughTheDeeperPortrait() {
+        let app = launch()
+        app.buttons["tab.friends"].tap()
+        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.entry.")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5)); entry.tap()
+        let mine = app.scrollViews["discovery.comparison.you"]
+        let theirs = app.scrollViews["discovery.comparison.them"]
+        XCTAssertTrue(mine.waitForExistence(timeout: 5)); XCTAssertTrue(theirs.exists)
+        let beforeMine = mine.screenshot().pngRepresentation
+        let beforeTheirs = theirs.screenshot().pngRepresentation
+        mine.swipeUp(); theirs.swipeUp()
+        XCTAssertNotEqual(beforeMine, mine.screenshot().pngRepresentation)
+        XCTAssertNotEqual(beforeTheirs, theirs.screenshot().pngRepresentation)
+        capture(app, "Oracle Comparison Deeper Values")
+        app.buttons["discovery.ready-to-unwrap"].tap()
+        XCTAssertTrue(app.buttons["discovery.unwrap"].waitForExistence(timeout: 5))
+    }
+    func testIncomingSwipeOpensTheUnwrapJourneyWithoutReadyQueue() {
+        let app = launch()
+        app.buttons["tab.friends"].tap(); dismissNotice(app)
+        app.buttons["discovery.pile.incoming"].tap()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.entry.")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.swipeRight()
+        XCTAssertTrue(app.buttons["discovery.unwrap"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Ready to unwrap"].exists)
+        capture(app, "Oracle Personal Wrapped Note")
     }
     func testSavedCallsHaveAudioButNoVisibleTranscript() {
         let app = launch(["--oracle-call-preview"])

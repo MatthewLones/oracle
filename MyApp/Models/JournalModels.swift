@@ -53,6 +53,7 @@ struct ChatMessage: Codable, Identifiable, Hashable {
     var date: Date
     var replyToPhotoID: String? = nil
     var attachment: ChatMediaAttachment? = nil
+    var activity: TorontoAdventure? = nil
 }
 
 struct ChatMediaAttachment: Codable, Hashable {
@@ -77,6 +78,7 @@ extension ChatMessage {
         date = try values.decode(Date.self, forKey: .date)
         replyToPhotoID = try values.decodeIfPresent(String.self, forKey: .replyToPhotoID)
         attachment = try? values.decodeIfPresent(ChatMediaAttachment.self, forKey: .attachment)
+        activity = try? values.decodeIfPresent(TorontoAdventure.self, forKey: .activity)
     }
 }
 
@@ -99,6 +101,7 @@ struct LocalState: Codable {
     var emailEnabled = false
     var hapticsEnabled = true
     var tribe = TribeState()
+    var oracleOwnerVersion = 0
 }
 
 extension LocalState {
@@ -114,6 +117,7 @@ extension LocalState {
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
         // Optional feature data can never make an older journal unreadable.
         tribe = (try? c.decode(TribeState.self, forKey: .tribe)) ?? TribeState()
+        oracleOwnerVersion = try c.decodeIfPresent(Int.self, forKey: .oracleOwnerVersion) ?? 0
     }
 }
 

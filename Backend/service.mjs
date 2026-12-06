@@ -32,7 +32,7 @@ export function makeSession(settings, configuration) {
   return {
     model: configuration.ORACLE_LIVE_MODEL || 'gpt-live-1.1',
     store: false,
-    input: [{ role: 'developer', content: [{ type: 'input_text', text: 'Greet the caller immediately in English with a short, friendly hello and ask what is on their mind. Then pause and listen. Do not wait for the caller to speak first.' }] }],
+    input: [{ role: 'developer', content: [{ type: 'input_text', text: 'Begin immediately in English with exactly: "Say your name." Then pause and listen. Do not add a greeting or use a presumed name. After their answer, ask one thoughtful question at a time. Do not wait for the caller to speak first.' }] }],
     instructions: [`Speak in ${accent} English with a ${style.toLowerCase()}, natural conversational style. Follow the caller's lead.`, role,
       question ? `The caller chose this reflection question: ${JSON.stringify(question)}. Help them reflect on it at their own pace.` : ''].filter(Boolean).join('\n'),
     audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice } },

@@ -17,19 +17,20 @@ struct OracleProfileCard: View {
                 identity
                 contacts
                 actions
-            }.rotation3DEffect(.degrees(showingStatistics ? 180 : 0), axis: (x: 0, y: 1, z: 0))
-                .opacity(showingStatistics ? 0 : 1).accessibilityHidden(showingStatistics)
+            }.padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 255)
+                .background(.white, in: RoundedRectangle(cornerRadius: 28))
+                .modifier(DiscoveryFlipFace(angle: showingStatistics ? 180 : 0)).accessibilityHidden(showingStatistics)
                 .allowsHitTesting(!showingStatistics)
             VStack(spacing: 22) {
                 statistic("Total recordings", value: String(recordings.count), identifier: "count")
                 statistic("Minutes recorded", value: (recordedSeconds / 60).formatted(.number.precision(.fractionLength(0...1))), identifier: "minutes")
                 statistic("Recording streak", value: String(ProfileRecordingStatistics.streak(for: recordings, now: store.displayDate)), identifier: "streak")
             }.padding(.horizontal, 24)
-                .rotation3DEffect(.degrees(showingStatistics ? 0 : -180), axis: (x: 0, y: 1, z: 0))
-                .opacity(showingStatistics ? 1 : 0).accessibilityHidden(!showingStatistics)
+                .padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 255)
+                .background(.white, in: RoundedRectangle(cornerRadius: 28))
+                .modifier(DiscoveryFlipFace(angle: showingStatistics ? 180 : 0, back: true)).accessibilityHidden(!showingStatistics)
                 .allowsHitTesting(showingStatistics)
-        }.padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 255)
-            .background(.white, in: RoundedRectangle(cornerRadius: 28))
+        }.frame(maxWidth: .infinity, minHeight: 255)
             .contentShape(RoundedRectangle(cornerRadius: 28))
             .shadow(color: .black.opacity(0.09), radius: 16, x: 0, y: 7)
             .padding(.horizontal, inset)
@@ -47,7 +48,7 @@ struct OracleProfileCard: View {
         }
     }
     private func flipCard() {
-        withAnimation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.08)) { showingStatistics.toggle() }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.78, dampingFraction: 0.78)) { showingStatistics.toggle() }
     }
     private var identity: some View {
         HStack(alignment: .center, spacing: 18) {

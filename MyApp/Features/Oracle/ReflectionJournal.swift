@@ -156,6 +156,6 @@ final class ReflectionJournal {
 
 enum OracleKnowledge {
     static func demo(for person: Person) -> String {
-        TorontoAdventure.summary(for: person.id)
+        OraclePortrait.summary(person.id)
     }
 }

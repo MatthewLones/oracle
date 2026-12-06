@@ -9,6 +9,9 @@ struct ProfileView: View {
     @State private var integrations = false
     @State private var questionHistory = false
     @State private var planningConversation = false
+    @State private var knowledgeOpen = false
+    @State private var allNotes = false
+    @State private var allSources = false
     @State private var captureDate: ProfileCaptureDate?
     @State private var selectedRecording: JournalPhoto?
     @State private var recordedSeconds = 0.0
@@ -19,22 +22,23 @@ struct ProfileView: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
+                LazyVStack(alignment: .leading, spacing: 28) {
                     OracleProfileCard(person: person, recordings: recordings, recordedSeconds: recordedSeconds,
                                       onSettings: { settings = true }, onQuestions: isMe ? { questionHistory = true } : nil).padding(.top, 18)
-                    knowledge
+                    if isMe { integrationRow.padding(.top, 8) }
+                    knowledge.padding(.vertical, 10)
                     if !isMe {
                         DiscoveryActivityCard(active: true, personID: personID, onMessage: { planningConversation = true })
                             .padding(.horizontal, 20).accessibilityElement(children: .contain).accessibilityIdentifier("profile.adventures")
                     }
-                    if isMe { integrationRow }
                     if isMe {
-                        ForEach(store.journal.days(ownerID: personID, validPostIDs: Set(recordings.map(\.id)), today: store.displayDate)) { day in
+                        sectionHeading("Notes", identifier: "notes") { allNotes = true }
+                        ForEach(journalDays.prefix(2)) { day in
                             DailyJournalDayView(personID: personID, day: day)
                         }
                     }
-                    Text("Recordings").font(JournalStyle.heading(26)).tracking(-0.5).padding(.horizontal, 24)
-                    ForEach(store.recordingDays(for: personID)) { day in
+                    sectionHeading("Source files", identifier: "sources") { allSources = true }.padding(.top, 12)
+                    ForEach(store.recordingDays(for: personID).prefix(2)) { day in
                         dayRow(day, tileWidth: max(72, (geometry.size.width - 40) / 4.15))
                     }
                 }.padding(.bottom, 24)
@@ -54,6 +58,24 @@ struct ProfileView: View {
             }
         }
         .sheet(isPresented: $questionHistory) { QuestionHistoryView().journalSheet() }
+        .navigationDestination(isPresented: $knowledgeOpen) { OracleKnowledgeView(person: person) }
+        .navigationDestination(isPresented: $allNotes) {
+            ScrollView { LazyVStack(spacing: 24) { ForEach(journalDays) { day in DailyJournalDayView(personID: personID, day: day) } }.padding(.vertical, 20) }
+                .background(JournalStyle.background).navigationTitle("Notes").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+                .accessibilityIdentifier("profile.notes.full")
+        }
+        .navigationDestination(isPresented: $allSources) {
+            GeometryReader { geometry in
+                ScrollView {
+                    LazyVStack(spacing: 24) {
+                        ForEach(store.recordingDays(for: personID)) { day in
+                            dayRow(day, tileWidth: max(72, (geometry.size.width - 40) / 4.15))
+                        }
+                    }.padding(.vertical, 20)
+                }.scrollIndicators(.hidden)
+            }.background(JournalStyle.background).navigationTitle("Source files").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+                .accessibilityIdentifier("profile.sources.full")
+        }
         .navigationDestination(isPresented: $planningConversation) { ConversationView(personID: personID) }
         .task(id: recordings.map(\.id).joined(separator: "|")) {
             var total = 0.0
@@ -66,12 +88,26 @@ struct ProfileView: View {
             if !Task.isCancelled { recordedSeconds = total }
         }
     }
+    private var journalDays: [DailyJournalDay] {
+        store.journal.days(ownerID: personID, validPostIDs: Set(recordings.map(\.id)), today: store.displayDate)
+    }
+    private func sectionHeading(_ title: String, identifier: String, open: @escaping () -> Void) -> some View {
+        HStack {
+            Text(title).font(JournalStyle.heading(26)).tracking(-0.5)
+            Spacer()
+            Button(action: open) { Image(systemName: "ellipsis").font(.system(size: 22)).frame(width: 44, height: 44) }
+                .buttonStyle(.plain).accessibilityLabel("View all \(title.lowercased())")
+                .accessibilityIdentifier("profile.\(identifier).more")
+        }.padding(.horizontal, 24)
+    }
     private var knowledge: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            Text("What Oracle knows").font(JournalStyle.heading(26)).tracking(-0.5)
-            Text(OracleKnowledge.demo(for: person)).font(.system(size: 16)).lineSpacing(6)
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.padding(.horizontal, 24).padding(.vertical, 8).accessibilityElement(children: .contain).accessibilityIdentifier("profile.knowledge")
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("What Oracle knows", identifier: "knowledge") { knowledgeOpen = true }
+            Text(OraclePortrait.sketch(personID).values).font(.system(size: 15)).lineSpacing(5)
+                .foregroundStyle(.secondary).lineLimit(3).padding(.horizontal, 24)
+            Button("Read more") { knowledgeOpen = true }.font(.system(size: 13, weight: .medium))
+                .buttonStyle(.plain).padding(.horizontal, 24).accessibilityIdentifier("profile.knowledge.read")
+        }.accessibilityElement(children: .contain).accessibilityIdentifier("profile.knowledge")
     }
     private var integrationRow: some View {
         Button { integrations = true } label: {

@@ -4,6 +4,7 @@ struct DiscoveryCardFlow: View {
     let model: DiscoveryModel
     let entryID: String
     var onMessage: (Person) -> Void = { _ in }
+    var beginWrapping = false
     @Environment(\.dismiss) private var dismiss
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -16,7 +17,7 @@ struct DiscoveryCardFlow: View {
 
     private var entry: DiscoveryEntry? { model.entry(entryID) }
     private var person: Person {
-        let id = entryID == "demo-4" && store.me.id != "juan" ? "juan" : TorontoAdventure.personID(seed: entry?.seed ?? 0, excluding: store.me.id)
+        let id = TorontoAdventure.personID(seed: entry?.seed ?? 0, excluding: store.me.id)
         return store.person(id) ?? store.me
     }
 
@@ -34,15 +35,13 @@ struct DiscoveryCardFlow: View {
                                 Group {
                                     ZStack {
                                         comparison(entry, height: height)
-                                            .rotation3DEffect(.degrees(showingGift ? 180 : 0), axis: (x: 0, y: 1, z: 0))
-                                            .opacity(showingGift ? 0 : 1).allowsHitTesting(!showingGift).accessibilityHidden(showingGift)
+                                            .modifier(DiscoveryFlipFace(angle: showingGift ? 180 : 0, bendsPaper: false)).allowsHitTesting(!showingGift).accessibilityHidden(showingGift)
                                         if entry.isReady {
                                             gift(interactive: true).frame(height: height)
-                                                .rotation3DEffect(.degrees(showingGift ? 0 : -180), axis: (x: 0, y: 1, z: 0))
-                                                .opacity(showingGift ? 1 : 0).allowsHitTesting(showingGift).accessibilityHidden(!showingGift)
+                                                .modifier(DiscoveryFlipFace(angle: showingGift ? 180 : 0, back: true)).allowsHitTesting(showingGift).accessibilityHidden(!showingGift)
                                         }
                                     }
-                                }.frame(height: height)
+                                }.frame(minHeight: height)
                                     .padding(.horizontal, 20).padding(.top, 12)
                                 status(entry).padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 32)
                             }.frame(minHeight: available, alignment: .top)
@@ -53,6 +52,11 @@ struct DiscoveryCardFlow: View {
                     if disposition != .pending { dismiss() }
                 }
                 .task(id: entry.isReady) {
+                    if beginWrapping && entry.isReady && !entry.revealed && !showingGift {
+                        try? await Task.sleep(for: .milliseconds(420))
+                        guard !Task.isCancelled else { return }
+                        flipToGift()
+                    }
                     if entry.revealed {
                         revealed = true
                         store.acceptDiscoveredFriend(person.id)
@@ -72,12 +76,16 @@ struct DiscoveryCardFlow: View {
             DiscoveryComparisonCard(seed: entry.seed, approvedByMe: entry.approvedByMe, approvedByThem: entry.approvedByThem, personID: person.id)
                 .modifier(DiscoveryCardTilt())
             if entry.isReady {
-                Button("Ready to unwrap") {
+                Button("Unwrap") {
                     OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
-                    withAnimation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.06)) { showingGift = true }
+                    flipToGift()
                 }.buttonStyle(DiscoveryNeutralButton()).accessibilityIdentifier("discovery.ready-to-unwrap")
             }
         }
+    }
+
+    private func flipToGift() {
+        withAnimation(reduceMotion ? nil : .spring(response: 0.8, dampingFraction: 0.8)) { showingGift = true }
     }
 
     private func gift(interactive: Bool) -> some View {
@@ -125,7 +133,7 @@ struct DiscoveryCardFlow: View {
                 HStack(spacing: 12) {
                     Button("Decline") { model.decline(entryID) }
                         .buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.decline")
-                    Button("Approve") { model.approve(entryID); feedback += 1 }
+                    Button("Approve") { model.approve(entryID); feedback += 1; if model.entry(entryID)?.isReady == true { flipToGift() } }
                         .buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.approve")
                 }
             } else {
@@ -144,6 +152,10 @@ struct DiscoveryCardFlow: View {
     private func revealedCards(height: CGFloat) -> some View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 16) {
+                if let friend = OraclePortrait.mutualFriend(person.id, store: store) {
+                    Label("Knows \(friend.name)", systemImage: "person.2").font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(DiscoveryStyle.forest).accessibilityIdentifier("discovery.revealed.mutual")
+                }
                 DiscoveryProfileCard(person: person, onMessage: onMessage)
                     .modifier(DiscoveryCardTilt())
                     .scrollTransition(.interactive, axis: .vertical) { [reduceMotion] content, phase in

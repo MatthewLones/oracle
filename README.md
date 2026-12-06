@@ -34,7 +34,7 @@ Keep the Mac service running and connect both devices to the same trusted Wi-Fi.
 
 Calls use [GPT-Live](https://developers.openai.com/api/docs/guides/live) (`gpt-live-1.1`) with the official OpenAI SDK and PCM audio over [WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets). Settings offer the model's supported voices plus accent and speaking-style preferences. The default is Ripple, Australian, Confident. Changes apply to the next call. `ORACLE_ROLE_INSTRUCTIONS` is an optional server-side instruction for the future role; currently callers choose the conversation topic. No profile history or contact data is sent. `store: false` disables stored Live sessions; OpenAI's normal API data policies still apply.
 
-Calls play a local connecting tone, request a short AI greeting at startup, and explicitly use the built-in microphone and speaker for the demo, including after voice-processing initialization. The startup greeting follows the official [GPT-Live greeting procedure](https://developers.openai.com/api/docs/guides/live-conversations#greet-before-the-caller-speaks). No profile history is sent as startup context.
+Calls play a local connecting tone, open with “Say your name.” at startup, and explicitly use the built-in microphone and speaker for the demo, including after voice-processing initialization. The startup greeting follows the official [GPT-Live greeting procedure](https://developers.openai.com/api/docs/guides/live-conversations#greet-before-the-caller-speaks). No profile history is sent as startup context.
 
 The app icon renders the actual orb shader on opaque white. Regenerate it with `swift Scripts/generate_orb_icon.swift`; project generation preserves the artwork.
 
@@ -49,6 +49,14 @@ The iPhone keeps the original media, per-recording timed transcript, summary bul
 The current OpenAI transcription configuration uses `gpt-4o-transcribe-diarize` for segment timestamps and `gpt-6.2-sol` for cited summaries (`store: false`). The timestamp-compatible transcription model is in OpenAI's [compatibility period ending February 26, 2027](https://developers.openai.com/api/docs/guides/transcription); replace it before that date. The [OpenRouter transcription adapter](https://openrouter.ai/docs/guides/overview/multimodal/stt) is included, defaulting to `deepgram/nova-3`. To activate it, run `open Backend/configure-openrouter-key.command` and enter the key locally. This switches transcription to OpenRouter; live calls and summary generation continue using OpenAI. `ORACLE_TRANSCRIPTION_MODEL` and `ORACLE_JOURNAL_MODEL` can override the models. OpenRouter activation requires a key and is separate from the verified OpenAI path.
 
 The bundled `Media/JournalDemo/` clips are original, fictional text rendered with macOS speech synthesis. They contain no personal recordings. Regenerate them and their exact cue manifest with `/usr/bin/python3 Scripts/generate_journal_demo.py` (requires macOS `say` and `ffmpeg`). Only these synthetic clips are exempted from the recording ignore rule.
+
+## Current local profile and discovery demo
+
+Matt Lones (`mattlones`) is the default account. A one-time owner migration selects the existing Matt account and updates its name and username, retaining every other account, original avatar, recording, message and preference. Subsequent Dev account choices persist normally. No recordings are reassigned between accounts.
+
+The profile opens full portrait chapters, notes and source histories from its ellipsis controls; the landing page previews two days. Portraits and mutual-friend links are authored fictional demo content. The full Matt portrait explicitly identifies itself as a demo. Discovery reuses Waiting On's scroll arrival and horizontal-pan mechanics; incoming approval opens comparison/wrapping directly, and new discoveries are grouped in a scrollable notification drawer. Toronto activities attach a durable, structured card to a message only when Send is pressed. Their illustrated map renders locally; directions and venue details remain explicit external links.
+
+The continuous native focus vignette reaches 22% black at the outer edge, decays over 62 points to a clear centre, and fades in/out over 250 ms. It covers the entire root, including toolbar and safe areas, without taking touches. Capture timing and the speaker audio pipeline are unchanged in this UI round.
 
 ## Toronto demo plans
 

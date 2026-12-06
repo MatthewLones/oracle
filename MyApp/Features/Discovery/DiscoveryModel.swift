@@ -168,7 +168,7 @@ final class DiscoveryModel {
     }
 
     static func persistenceURL(for accountID: String) -> URL {
-        if accountID == AppStore.loadSeed().currentUserID { return defaultPersistenceURL }
+        if accountID == "evan" { return defaultPersistenceURL }
         let key = accountID.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? accountID
         return defaultPersistenceURL.deletingLastPathComponent().appending(path: "discovery-\(key).json")
     }
@@ -232,7 +232,7 @@ final class DiscoveryModel {
         entries.filter { $0.isReady && !$0.revealed }.sorted { $0.id < $1.id }
     }
     /// Both directions of a mutual match live in Found You, alongside inbound requests.
-    var foundEntries: [DiscoveryEntry] { readyEntries + pending(outgoing: false) }
+    var foundEntries: [DiscoveryEntry] { entries.filter { $0.disposition == .pending && !$0.revealed && (!$0.initiatedByMe || $0.isReady) }.sorted { $0.id < $1.id } }
 
     /// Refill only between browsing sessions, so a scrolling list stays stable.
     /// Every offer is new; existing decisions and revealed people stay untouched.
@@ -413,6 +413,11 @@ final class DiscoveryModel {
             && !notifiedMatchIDs.contains(noticeKey($0)) }) else { return nil }
         notifiedMatchIDs.insert(noticeKey(entry))
         return entry
+    }
+    func claimNewDiscoveryNotices() -> [DiscoveryEntry] {
+        let fresh = foundEntries.filter { !notifiedMatchIDs.contains($0.id) && !notifiedMatchIDs.contains(noticeKey($0)) }
+        notifiedMatchIDs.formUnion(fresh.map { noticeKey($0) })
+        return fresh
     }
     var unreadDiscoveryCount: Int {
         foundEntries.filter { !$0.revealed && !notifiedMatchIDs.contains($0.id) && !notifiedMatchIDs.contains(noticeKey($0)) }.count

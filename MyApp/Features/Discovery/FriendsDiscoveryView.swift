@@ -36,6 +36,7 @@ struct FriendsDiscoveryView: View {
     @State private var pendingMessage: Person?
     @State private var searchRequest = 0
     @State private var pendingSearch = false
+    @State private var noticeIDs: [String] = []
 
     var body: some View {
         NavigationStack {
@@ -59,8 +60,10 @@ struct FriendsDiscoveryView: View {
                 }
             }) { selection in
                 Group {
-                    if case .notice(let id) = selection, let entry = model.entry(id) {
-                        DiscoveryNoticeSheet(entry: entry) { drawer = .match(id) }
+                    if case .notice = selection {
+                        DiscoveryBrowserDrawer(model: model, mode: selection, onMessage: { person in
+                            pendingMessage = person; drawer = nil
+                        }, noticeIDs: noticeIDs)
                     } else if case .options = selection {
                         DiscoveryOptionsDrawer(model: model)
                     } else if case .prompt = selection {
@@ -79,12 +82,13 @@ struct FriendsDiscoveryView: View {
                             drawer = nil
                         }
                     }
-                }.journalSheet().presentationDetents(isNotice(selection) ? [.height(310)] : [.large])
+                }.journalSheet().presentationDetents([.large])
             }
             .task {
                 try? await Task.sleep(for: .milliseconds(350))
-                guard !Task.isCancelled, drawer == nil, let entry = model.claimNewDiscoveryNotice() else { return }
-                drawer = .notice(entry.id)
+                guard !Task.isCancelled, drawer == nil else { return }
+                noticeIDs = model.claimNewDiscoveryNotices().map(\.id)
+                if !noticeIDs.isEmpty { drawer = .notice("batch") }
             }
     }
 
@@ -132,26 +136,4 @@ struct FriendsDiscoveryView: View {
         }.scrollIndicators(.hidden).accessibilityIdentifier("friends.rolodex")
     }
     private func isNotice(_ selection: DiscoveryDrawer) -> Bool { if case .notice = selection { true } else { false } }
-}
-
-private struct DiscoveryNoticeSheet: View {
-    let entry: DiscoveryEntry
-    let open: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        VStack(spacing: 22) {
-            DiscoveryAnonymousAvatar(seed: entry.seed).frame(width: 85, height: 85).clipShape(Circle())
-            Text(entry.isReady ? "You found each other" : "Someone found you").font(JournalStyle.heading(29)).tracking(-0.5)
-            Button(entry.isReady ? "Unwrap" : "View discovery", action: open)
-                .buttonStyle(DiscoveryNeutralButton()).padding(.horizontal, 26)
-                .accessibilityIdentifier("discovery.notice.open")
-        }.padding(.vertical, 24)
-            .overlay(alignment: .topTrailing) {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 14, weight: .medium)).frame(width: 44, height: 44)
-                }.buttonStyle(.plain).padding(.trailing, 12).accessibilityLabel("Close discovery notice")
-                    .accessibilityIdentifier("discovery.notice.close")
-            }
-            .accessibilityElement(children: .contain).accessibilityIdentifier("discovery.notice")
-    }
 }

@@ -49,7 +49,7 @@ private struct AccountRootView: View {
                 // Hide the system bar from each tab so switching tabs cannot reveal it above AppTabBar.
                 Tab("Oracle", systemImage: "waveform.circle", value: AppTab.home) {
                     NavigationStack {
-                        HomeView(model: discovery, onMessage: openConversation, onSaved: { selected = .profile })
+                        HomeView(model: discovery, onMessage: openConversation, onSaved: {})
                             .toolbar(.hidden, for: .navigationBar)
                     }.toolbarVisibility(.hidden, for: .tabBar)
                 }
@@ -150,7 +150,7 @@ private struct AppTabBar: View {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 Button {
                     if selection != tab {
-                        OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
+                        if store.state.hapticsEnabled { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
                         bounceCounts[tab, default: 0] += 1
                         selection = tab
                     }

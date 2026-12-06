@@ -67,12 +67,17 @@ struct WrappedDiscoveryCard: View {
                     .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
             }.allowsHitTesting(false)
             VStack(spacing: 22) {
-                Text("FOR YOU, \(name.uppercased())").font(.system(size: 10, weight: .semibold)).tracking(2.3)
-                    .padding(.top, 35)
                 Spacer(minLength: 10)
-                Text("A new story,\nstill wrapped.")
-                    .font(JournalStyle.heading(38)).tracking(-1).lineSpacing(2)
-                    .multilineTextAlignment(.center).minimumScaleFactor(0.7)
+                Text(OraclePortrait.sketch(person.id).note)
+                    .font(JournalStyle.heading(26)).tracking(-0.4).lineSpacing(5)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .padding(25).padding(.top, 12)
+                    .background(Color(red: 1, green: 0.96, blue: 0.73))
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(.white.opacity(0.44)).frame(width: 65, height: 22).rotationEffect(.degrees(5)).offset(y: -9)
+                    }
+                    .shadow(color: .black.opacity(0.17), radius: 10, x: 3, y: 9)
+                    .rotationEffect(.degrees(-4)).padding(.horizontal, 10)
                 Spacer(minLength: 10)
                 HStack(spacing: 9) {
                     Image(systemName: "hand.tap").font(.system(size: 18, weight: .light))

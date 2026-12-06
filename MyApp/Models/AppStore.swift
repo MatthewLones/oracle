@@ -13,6 +13,7 @@ final class AppStore {
     var oracleFocused = false
     var recordingSaveEvent: RecordingSaveEvent?
     var conversationDrafts: [String: String] = [:]
+    var activityDrafts: [String: TorontoAdventure] = [:]
     var displayDate = Date()
     let tribes: FriendCircles
     let reflections: ReflectionJournal
@@ -41,6 +42,15 @@ final class AppStore {
             if state.seed.catalogVersion != saved.seed.catalogVersion { save() }
         } else {
             state = LocalState(seed: initialSeed)
+        }
+        // Owner-requested, one-time account change. Keep every other account and its media.
+        if seed == nil && state.oracleOwnerVersion < 1,
+           let matt = state.seed.people.firstIndex(where: { $0.id == "matt" }) {
+            state.seed.people[matt].name = "Matt Lones"
+            state.seed.people[matt].username = "mattlones"
+            state.seed.currentUserID = "matt"
+            state.oracleOwnerVersion = 1
+            save()
         }
         tribes.reconcile(friendIDs: friends.map(\.id))
         journal.prepareBaseline(people: state.seed.people, photos: state.seed.photos)
@@ -215,12 +225,12 @@ final class AppStore {
         result.seed.messages.removeAll { retired.contains($0.senderID) || retired.contains($0.recipientID) }
         result.seed.friendIDs.subtract(retired)
         result.requestedPersonIDs.subtract(retired)
-        for person in catalog.people where person.id != catalog.currentUserID {
+        for person in catalog.people {
             if !result.seed.people.contains(where: { $0.id == person.id }) { result.seed.people.append(person) }
         }
         for var photo in catalog.photos where !result.seed.photos.contains(where: { $0.id == photo.id }) {
             // Keep the current account ID even if an older journal uses another ID.
-            if photo.ownerID == catalog.currentUserID { photo.ownerID = saved.seed.currentUserID }
+            if photo.ownerID == "evan" && saved.seed.catalogVersion < 2 { photo.ownerID = saved.seed.currentUserID }
             // Existing users may have deleted their original bundled photos.
             if (saved.seed.catalogVersion < 2 && photo.isReflection) || photo.id.hasPrefix("tribe-2026-12-") {
                 result.seed.photos.append(photo)
@@ -278,9 +288,9 @@ final class AppStore {
     }
     @discardableResult
     func sendMessage(_ text: String, to personID: String, photoID: String? = nil,
-                     replyToPhotoID: String? = nil, attachment: ChatMediaAttachment? = nil) -> String? {
+                     replyToPhotoID: String? = nil, attachment: ChatMediaAttachment? = nil, activity: TorontoAdventure? = nil) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (!trimmed.isEmpty || photoID != nil || attachment != nil),
+        guard (!trimmed.isEmpty || photoID != nil || attachment != nil || activity != nil),
               personID != me.id, person(personID) != nil else { return nil }
         if let photoID {
             guard let source = photo(photoID), canView(source, viewerID: personID) else {
@@ -297,7 +307,7 @@ final class AppStore {
         if let samples = media?.waveform { media?.waveform = Array(samples.prefix(256)).map { $0.isFinite ? min(1, max(0, $0)) : 0 } }
         if let duration = media?.duration, !duration.isFinite || duration < 0 { media?.duration = nil }
         state.seed.messages.append(ChatMessage(id: id, senderID: me.id,
-            recipientID: personID, text: trimmed, photoID: photoID, date: Date(), replyToPhotoID: reference, attachment: media))
+            recipientID: personID, text: trimmed, photoID: photoID, date: Date(), replyToPhotoID: reference, attachment: media, activity: activity))
         return id
     }
     func updateMessageTranscription(_ text: String, messageID: String) {

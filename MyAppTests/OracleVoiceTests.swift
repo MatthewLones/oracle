@@ -6,7 +6,8 @@ import XCTest
     private func store() -> AppStore {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
-        return AppStore(persistenceURL: root.appending(path: "state.json"), seed: AppStore.loadSeed())
+        var seed = AppStore.loadSeed(); seed.currentUserID = "evan"
+        return AppStore(persistenceURL: root.appending(path: "state.json"), seed: seed)
     }
     private func recording() throws -> (OracleCallManifest, URL) {
         let manifest = OracleCallManifest(id: UUID().uuidString, ownerID: "matt", date: Date(), preferences: .init(),

@@ -1,8 +1,7 @@
 import SwiftUI
-import MapKit
 
 /// Curated demo plans. Venue links are official; no availability or booking is implied.
-struct TorontoAdventure: Identifiable {
+struct TorontoAdventure: Identifiable, Codable, Hashable {
     let id: String
     let title: String
     let venue: String
@@ -12,8 +11,8 @@ struct TorontoAdventure: Identifiable {
     let website: String
     var url: URL { URL(string: website)! }
     var mapURL: URL {
-        var parts = URLComponents(string: "https://maps.apple.com/")!
-        parts.queryItems = [URLQueryItem(name: "q", value: "\(venue), Toronto, Ontario")]
+        var parts = URLComponents(string: "https://www.google.com/maps/search/")!
+        parts.queryItems = [URLQueryItem(name: "api", value: "1"), URLQueryItem(name: "query", value: "\(venue), Toronto, Ontario")]
         return parts.url!
     }
     static let all: [Self] = [
@@ -38,23 +37,85 @@ struct TorontoAdventure: Identifiable {
         return people[abs(seed) % people.count]
     }
     static func summary(for personID: String) -> String {
-        let plans = plans(for: personID)
-        let interests = ["ago": "art and design", "balzacs": "coffee and neighbourhood walks", "brickworks": "markets and ravine trails", "pai": "sharing good food", "snakes": "board games", "rom": "history and unexpected discoveries", "tiff": "films and long conversations", "allan": "plants and quiet places", "riverdale": "time outdoors", "drom": "live music"]
-        return "Enjoys \(interests[plans[0].id] ?? "exploring Toronto") and \(interests[plans[1].id] ?? "trying something new"). Makes time for people who are curious and easy to talk to.\n\nA first plan could start at \(plans[0].venue)."
+        OraclePortrait.summary(personID)
+    }
+}
+
+/// A deliberately illustrated Toronto map, with a fixed real venue coordinate.
+/// No native map controls, geocoding delay or third-party requests in the card.
+struct TorontoPlanMap: View {
+    let adventure: TorontoAdventure
+    var compact = false
+    private var point: CGPoint {
+        let coordinates: [String: (Double, Double)] = [
+            "ago": (43.6536, -79.3925), "balzacs": (43.6508, -79.3597), "brickworks": (43.6840, -79.3652),
+            "pai": (43.6479, -79.3887), "snakes": (43.6655, -79.4096), "rom": (43.6677, -79.3948),
+            "tiff": (43.6467, -79.3900), "allan": (43.6617, -79.3748), "riverdale": (43.6709, -79.3542), "drom": (43.6480, -79.4045)]
+        let c = coordinates[adventure.id] ?? (43.6532, -79.3832)
+        return CGPoint(x: (c.1 + 79.435) / 0.10, y: (43.700 - c.0) / 0.075)
+    }
+    var body: some View {
+        GeometryReader { geometry in
+            let pin = CGPoint(x: point.x * geometry.size.width, y: point.y * geometry.size.height)
+            ZStack {
+                Canvas { context, size in
+                    context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.92, green: 0.92, blue: 0.85)))
+                    // Lake Ontario and the Don Valley give this little atlas its geography.
+                    var lake = Path(); lake.move(to: CGPoint(x: 0, y: size.height * 0.91))
+                    lake.addLine(to: CGPoint(x: size.width, y: size.height * 0.76)); lake.addLine(to: CGPoint(x: size.width, y: size.height)); lake.addLine(to: CGPoint(x: 0, y: size.height)); lake.closeSubpath()
+                    context.fill(lake, with: .color(Color(red: 0.69, green: 0.81, blue: 0.8)))
+                    var valley = Path(); valley.move(to: CGPoint(x: size.width * 0.76, y: 0)); valley.addCurve(to: CGPoint(x: size.width * 0.81, y: size.height * 0.79), control1: CGPoint(x: size.width * 0.58, y: size.height * 0.4), control2: CGPoint(x: size.width * 0.88, y: size.height * 0.5))
+                    context.stroke(valley, with: .color(Color(red: 0.73, green: 0.79, blue: 0.64)), style: StrokeStyle(lineWidth: 19, lineCap: .round))
+                    for index in 0..<14 {
+                        let x = CGFloat(index) * size.width / 12 - size.width * 0.08
+                        var street = Path(); street.move(to: CGPoint(x: x, y: 0)); street.addLine(to: CGPoint(x: x + size.width * 0.14, y: size.height * 0.89))
+                        context.stroke(street, with: .color(.white.opacity(0.78)), lineWidth: index.isMultiple(of: 3) ? 4 : 1.5)
+                    }
+                    for index in 0..<10 {
+                        let y = CGFloat(index) * size.height / 10
+                        var street = Path(); street.move(to: CGPoint(x: 0, y: y)); street.addLine(to: CGPoint(x: size.width, y: y - size.height * 0.1))
+                        context.stroke(street, with: .color(.white.opacity(0.9)), lineWidth: index.isMultiple(of: 3) ? 4 : 1.5)
+                    }
+                    if !compact {
+                        for (label, y) in [("BLOOR", 0.43), ("QUEEN", 0.67), ("KING", 0.74)] {
+                            context.draw(Text(label).font(.system(size: 7, weight: .semibold)).tracking(1.4).foregroundStyle(DiscoveryStyle.ink.opacity(0.44)), at: CGPoint(x: size.width * 0.22, y: size.height * y))
+                        }
+                    }
+                }
+                Circle().fill(DiscoveryStyle.forest.opacity(0.12)).frame(width: 58, height: 58).position(pin)
+                Image(systemName: adventure.symbol).font(.system(size: compact ? 14 : 19))
+                    .foregroundStyle(.white).frame(width: compact ? 30 : 40, height: compact ? 30 : 40)
+                    .background(DiscoveryStyle.forest, in: Circle()).overlay(Circle().stroke(.white, lineWidth: 3))
+                    .shadow(color: .black.opacity(0.19), radius: 5, y: 3).position(pin)
+                if !compact {
+                    Text("TORONTO").font(.system(size: 9, weight: .semibold)).tracking(2.8)
+                        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            }.clipped()
+        }.accessibilityLabel("Illustrated Toronto map: \(adventure.venue), \(adventure.area)")
+    }
+}
+
+struct TorontoActivityAttachmentView: View {
+    let adventure: TorontoAdventure
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TorontoPlanMap(adventure: adventure, compact: true).frame(height: 90).clipShape(RoundedRectangle(cornerRadius: 12))
+            Text(adventure.title).font(JournalStyle.heading(22)).tracking(-0.4)
+            Text(adventure.venue).font(.system(size: 12, weight: .medium))
+            Text(adventure.area).font(.system(size: 11)).foregroundStyle(.secondary)
+        }.padding(12).frame(maxWidth: 270, alignment: .leading)
+            .background(JournalStyle.surface, in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(JournalStyle.line, lineWidth: 0.7))
     }
 }
 
 struct TorontoAdventureView: View {
     let adventure: TorontoAdventure
     let onMessage: () -> Void
-    @State private var item: MKMapItem?
-    @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 43.6532, longitude: -79.3832), span: MKCoordinateSpan(latitudeDelta: 0.035, longitudeDelta: 0.035)))
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Map(position: $camera) {
-                if let item { Marker(adventure.venue, coordinate: item.placemark.coordinate).tint(DiscoveryStyle.forest) }
-            }.mapStyle(.standard(elevation: .realistic)).allowsHitTesting(false).frame(height: 150)
-                .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel(adventure.venue)
+            TorontoPlanMap(adventure: adventure).frame(height: 180).clipShape(RoundedRectangle(cornerRadius: 18))
             Text(adventure.title).font(JournalStyle.heading(27)).tracking(-0.6)
             VStack(alignment: .leading, spacing: 6) {
                 Text(adventure.venue).font(.system(size: 15, weight: .semibold))
@@ -62,7 +123,7 @@ struct TorontoAdventureView: View {
                 Text(adventure.detail).font(.system(size: 14)).lineSpacing(4).padding(.top, 5)
             }
             HStack(spacing: 22) {
-                Link(destination: adventure.mapURL) { Label("Map", systemImage: "map") }
+                Link(destination: adventure.mapURL) { Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond") }
                 Link(destination: adventure.url) { Label("Details", systemImage: "arrow.up.right") }
                 Spacer()
                 Button(action: onMessage) { Image(systemName: "bubble.left").frame(width: 44, height: 40) }
@@ -70,11 +131,5 @@ struct TorontoAdventureView: View {
             }.font(.system(size: 13, weight: .medium)).foregroundStyle(DiscoveryStyle.forest)
         }.padding(20).background(JournalStyle.surface, in: RoundedRectangle(cornerRadius: 24))
             .overlay(RoundedRectangle(cornerRadius: 24).stroke(JournalStyle.line, lineWidth: 0.7))
-            .task(id: adventure.id) {
-                let request = MKLocalSearch.Request(); request.naturalLanguageQuery = "\(adventure.venue), Toronto, Ontario"
-                guard let result = try? await MKLocalSearch(request: request).start(), !Task.isCancelled, let place = result.mapItems.first else { return }
-                item = place
-                camera = .region(MKCoordinateRegion(center: place.placemark.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.006, longitudeDelta: 0.006)))
-            }
     }
 }

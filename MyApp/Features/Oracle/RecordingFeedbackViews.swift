@@ -19,12 +19,21 @@ struct RecordingSaveAnchors: PreferenceKey {
 struct OracleEdgeVignette: View {
     let focused: Bool
     var body: some View {
-        GeometryReader { geometry in
-            Rectangle().fill(.white)
-                .colorEffect(ShaderLibrary.oracleEdgeVignette(.float2(geometry.size)))
+        Canvas { context, size in
+            // Equal distance from every edge; no separate status/tab-bar layers.
+            let extent = min(size.width, size.height) / 2
+            let floor = exp(-Double(extent) / 62)
+            for step in 0..<Int(ceil(extent)) {
+                let inset = CGFloat(step)
+                guard size.width > inset * 2, size.height > inset * 2 else { break }
+                let outer = CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
+                var ring = Path(outer)
+                ring.addRect(outer.insetBy(dx: 1, dy: 1))
+                context.fill(ring, with: .color(.black.opacity(0.22 * max(0, (exp(-Double(step) / 62) - floor) / (1 - floor)))), style: FillStyle(eoFill: true))
+            }
         }.ignoresSafeArea().opacity(focused ? 1 : 0).allowsHitTesting(false)
             .accessibilityHidden(true)
-            .animation(.easeInOut(duration: 0.35), value: focused)
+            .animation(.easeInOut(duration: 0.25), value: focused)
     }
 }
 

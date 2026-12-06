@@ -10,7 +10,7 @@ struct DiscoveryActivityCard: View {
             Text("Your first adventure").font(JournalStyle.heading(28)).tracking(-0.5)
             ForEach(TorontoAdventure.plans(for: personID)) { plan in
                 TorontoAdventureView(adventure: plan) {
-                    store.conversationDrafts["\(store.me.id)|\(personID)"] = "Want to check out \(plan.venue) together?"
+                    store.activityDrafts["\(store.me.id)|\(personID)"] = plan
                     onMessage()
                 }
             }

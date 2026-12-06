@@ -106,4 +106,56 @@ import XCTest
         XCTAssertEqual(model.claimNewDiscoveryNotice()?.id, pending.id)
         XCTAssertNil(model.claimNewDiscoveryNotice())
     }
+    func testMattOwnerUpgradePreservesEveryAccountMediaAndPreferencesAndOnlySwitchesOnce() throws {
+        let url = folder().appending(path: "state.json")
+        var seed = AppStore.loadSeed(); seed.currentUserID = "evan"
+        let old = AppStore(persistenceURL: url, seed: seed)
+        let matt = try XCTUnwrap(old.state.seed.people.firstIndex { $0.id == "matt" })
+        old.state.seed.people[matt].instagram = "custom-handle"
+        old.state.hapticsEnabled = false
+        let before = old.state
+        let upgraded = AppStore(persistenceURL: url)
+        XCTAssertEqual(upgraded.me.id, "matt")
+        XCTAssertEqual(upgraded.me.name, "Matt Lones")
+        XCTAssertEqual(upgraded.me.username, "mattlones")
+        XCTAssertEqual(upgraded.me.avatar, before.seed.people[matt].avatar)
+        XCTAssertEqual(upgraded.me.instagram, "custom-handle")
+        XCTAssertEqual(upgraded.state.seed.photos, before.seed.photos)
+        XCTAssertEqual(upgraded.state.seed.messages, before.seed.messages)
+        XCTAssertEqual(upgraded.person("evan"), before.seed.people.first { $0.id == "evan" })
+        XCTAssertFalse(upgraded.state.hapticsEnabled)
+        XCTAssertTrue(upgraded.switchAccount(to: "evan"))
+        XCTAssertEqual(AppStore(persistenceURL: url).me.id, "evan")
+    }
+    func testRichActivitySendsWithoutTextAndSurvivesReloadAndOlderMessagesStillDecode() throws {
+        let url = folder().appending(path: "state.json")
+        let seed = AppStore.loadSeed()
+        let store = AppStore(persistenceURL: url, seed: seed)
+        let recipient = try XCTUnwrap(store.people.first { $0.id != store.me.id })
+        let plan = TorontoAdventure.all[0]
+        let id = try XCTUnwrap(store.sendMessage("", to: recipient.id, activity: plan))
+        let restored = AppStore(persistenceURL: url, seed: seed)
+        let message = try XCTUnwrap(restored.messages(with: recipient.id).first { $0.id == id })
+        XCTAssertEqual(message.activity, plan)
+        XCTAssertTrue(message.text.isEmpty)
+        let oldJSON = Data("{\"id\":\"old\",\"senderID\":\"evan\",\"recipientID\":\"matt\",\"text\":\"hi\",\"date\":\"2026-12-06T00:00:00Z\"}".utf8)
+        let old = try AppStore.decoder().decode(ChatMessage.self, from: oldJSON)
+        XCTAssertEqual(old.text, "hi"); XCTAssertNil(old.activity)
+    }
+    func testDiscoveryNoticesArriveAsDurableBatchWithoutReorderingApprovedCards() throws {
+        let url = folder().appending(path: "discovery.json")
+        let model = DiscoveryModel(persistenceURL: url)
+        let batch = model.claimNewDiscoveryNotices()
+        XCTAssertGreaterThan(batch.count, 1)
+        XCTAssertTrue(model.claimNewDiscoveryNotices().isEmpty)
+        XCTAssertTrue(DiscoveryModel(persistenceURL: url).claimNewDiscoveryNotices().isEmpty)
+        let incoming = try XCTUnwrap(model.pending(outgoing: false).first)
+        let originalOrder = model.foundEntries.map(\.id)
+        model.approve(incoming.id)
+        XCTAssertEqual(model.foundEntries.map(\.id), originalOrder)
+        XCTAssertEqual(model.claimNewDiscoveryNotices().map(\.id), [incoming.id])
+        model.reveal(incoming.id)
+        XCTAssertFalse(model.foundEntries.contains { $0.id == incoming.id })
+    }
+
 }
