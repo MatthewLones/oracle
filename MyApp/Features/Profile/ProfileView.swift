@@ -133,7 +133,7 @@ struct ProfileView: View {
                 Image(systemName: "link").font(.system(size: 18))
                 Text("Integrations").font(.system(size: 15, weight: .medium))
                 Spacer()
-                Text("\(store.integrations.connections(ownerID: store.me.id).count)").foregroundStyle(.secondary)
+                Text("\(store.integrations.connections(ownerID: store.me.id).filter { !$0.demo }.count)").foregroundStyle(.secondary)
                 Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(.secondary)
             }.padding(18).background(JournalStyle.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 20))
         }.buttonStyle(.plain).padding(.horizontal, 20).accessibilityIdentifier("profile.integrations")

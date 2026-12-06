@@ -74,7 +74,14 @@ enum IntegrationProvider: String, Codable, CaseIterable, Identifiable, Sendable 
         case .grok: value = "https://grok.com/"
         case .linkedIn: value = "https://www.linkedin.com/psettings/member-data"
         case .x: value = "https://x.com/settings/download_your_data"
-        default: value = nil
+        case .notion: value = "https://www.notion.com/help/export-your-content"
+        case .obsidian: value = "https://obsidian.md/help/data-storage"
+        case .appleNotes: value = "https://support.apple.com/guide/iphone/iphdf551cfa2/ios"
+        case .evernote: value = "https://help.evernote.com/hc/en-us/articles/209005557"
+        case .outlookCalendar: value = "https://outlook.live.com/calendar/0/options/calendar/SharedCalendars"
+        case .todoist: value = "https://www.todoist.com/help/account-and-billing/security/import-or-export-a-project-as-a-csv-file-in-todoist-YC8YvN"
+        case .files: value = "https://support.apple.com/102570"
+        case .appleCalendar, .reminders: value = nil
         }
         return value.flatMap(URL.init(string:))
     }

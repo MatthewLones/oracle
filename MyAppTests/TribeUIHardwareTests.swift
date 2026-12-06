@@ -104,10 +104,10 @@ import XCTest
     func testIntegrationHubAndContextRenderOnPhoneWithoutOwnerDataChanges() async throws {
         let store = isolatedStore()
         for provider in [IntegrationProvider.chatgpt, .claude, .instagram] {
-            try await store.integrations.importItems(IntegrationLibrary.demoItems(provider), provider: provider, ownerID: store.me.id, demo: true)
+            try await store.integrations.importItems([IntegrationItem(id: "layout-fixture", title: "A saved reflection", text: "Time outside helps me slow down and make room for my own thoughts.", source: "reflection.txt")], provider: provider, ownerID: store.me.id)
         }
         XCTAssertEqual(store.integrations.connections(ownerID: store.me.id).count, 3)
-        XCTAssertTrue(store.integrations.callContext(ownerID: store.me.id).isEmpty)
+        XCTAssertEqual(store.integrations.callContext(ownerID: store.me.id).count, 3)
         try await render(OracleIntegrationsSheet().environment(store), name: "Phone Integrations Hub") { view in
             XCTAssertFalse(subviews(UIScrollView.self, in: view).isEmpty)
         }

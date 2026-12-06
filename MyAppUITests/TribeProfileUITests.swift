@@ -396,38 +396,19 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["integrations.hub"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["integration.option.claude"].exists)
     }
-    func testIntegrationCatalogDemoContextAndSavedConnectionCards() {
+    func testIntegrationCatalogUsesOutlinedExportAndImportActions() {
         let app = launch()
         app.buttons["tab.profile"].tap()
         let entry = app.buttons["profile.integrations"]; scrollTo(entry, in: app); entry.tap()
         XCTAssertTrue(app.descendants(matching: .any)["integrations.hub"].firstMatch.waitForExistence(timeout: 5))
-        for id in ["chatgpt", "claude", "metaAI", "gemini", "grok", "instagram", "linkedIn", "x", "facebook", "notion", "obsidian", "googleDocs", "appleNotes", "evernote", "files", "googleCalendar", "appleCalendar", "outlookCalendar", "reminders", "todoist"] {
-            XCTAssertTrue(app.buttons["integration.option.\(id)"].exists, id)
-        }
-        capture(app, "Oracle Integration Catalog")
+        XCTAssertFalse(app.staticTexts["Stored on this iPhone"].exists)
         app.buttons["integration.option.claude"].tap()
-        app.buttons["integration.demo"].tap()
-        XCTAssertTrue(app.staticTexts["Demo preview"].waitForExistence(timeout: 5))
-        let item = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "integration.item.")).firstMatch
-        for _ in 0..<3 where !item.isHittable { app.scrollViews.firstMatch.swipeUp() }
-        capture(app, "Oracle Claude Imported Context")
-        if !item.exists { print(app.debugDescription.split(separator: "\n").filter { $0.contains("integration.") || $0.contains("How I recharge") }.joined(separator: "\n")) }
-        XCTAssertTrue(item.isHittable); item.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["integration.item.full"].firstMatch.waitForExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons["integration.connected.claude"].waitForExistence(timeout: 5))
-        let instagram = app.buttons["integration.option.instagram"]
-        for _ in 0..<4 where !instagram.isHittable { app.scrollViews.firstMatch.swipeUp() }
-        instagram.tap(); app.buttons["integration.demo"].tap()
-        XCTAssertTrue(app.staticTexts["Demo preview"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.scrollViews.firstMatch.swipeDown(); app.scrollViews.firstMatch.swipeDown()
-        capture(app, "Oracle Saved Integration Cards")
-        app.terminate(); app.launchArguments = ["--light"]; app.launch()
-        app.buttons["tab.profile"].tap(); let row = app.buttons["profile.integrations"]; scrollTo(row, in: app); row.tap()
-        XCTAssertTrue(app.buttons["integration.connected.claude"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["integration.connected.instagram"].exists)
+        XCTAssertFalse(app.buttons["integration.demo"].exists)
+        let export = app.descendants(matching: .any)["integration.export"].firstMatch
+        let importing = app.buttons["integration.import"]
+        XCTAssertTrue(export.waitForExistence(timeout: 5)); XCTAssertTrue(importing.exists)
+        XCTAssertLessThan(export.frame.maxY, importing.frame.minY)
+        capture(app, "Oracle Consistent Integration Actions")
     }
     func testMattProfileHasExpandablePortraitNotesAndSources() {
         let app = launch()

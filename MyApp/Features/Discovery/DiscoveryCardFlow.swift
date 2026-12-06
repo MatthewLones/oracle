@@ -65,7 +65,14 @@ struct DiscoveryCardFlow: View {
                     }
                 }
             }
-        }.overlay { if celebrating { DiscoveryConfetti() } }
+        }.overlayPreferenceValue(DiscoveryRevealBounds.self) { bounds in
+            if celebrating, let bounds {
+                GeometryReader { geometry in
+                    let card = geometry[bounds]
+                    DiscoveryConfetti(origin: CGPoint(x: card.midX, y: card.midY))
+                }
+            }
+        }
             .task(id: celebrating) {
                 if celebrating { try? await Task.sleep(for: .seconds(3)); celebrating = false }
             }.sensoryFeedback(.impact(weight: .medium), trigger: feedback) { _, _ in store.state.hapticsEnabled }
@@ -162,6 +169,7 @@ struct DiscoveryCardFlow: View {
                         content.scaleEffect(phase.isIdentity || reduceMotion ? 1 : 0.94)
                             .opacity(phase.isIdentity ? 1 : 0.65)
                     }
+                    .anchorPreference(key: DiscoveryRevealBounds.self, value: .bounds) { $0 }
                     .accessibilityElement(children: .contain).accessibilityIdentifier("discovery.deck.profile")
                 DiscoveryActivityCard(active: activityVisible, personID: person.id, onMessage: { onMessage(person) })
                     .scrollTransition(.interactive, axis: .vertical) { [reduceMotion] content, phase in
@@ -196,4 +204,9 @@ struct DiscoveryProfileCard: View {
                 if !Task.isCancelled { seconds = total }
             }
     }
+}
+
+private struct DiscoveryRevealBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = nextValue() ?? value }
 }

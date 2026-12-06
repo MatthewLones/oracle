@@ -63,6 +63,7 @@ struct DiscoveryComparisonCard: View {
 }
 
 struct DiscoveryConfetti: View {
+    var origin: CGPoint = .zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
     var body: some View {
@@ -74,8 +75,8 @@ struct DiscoveryConfetti: View {
                 for index in 0..<55 {
                     let angle = Double(index) * 2.39996
                     let speed = 90 + discoveryRandom(index + 211) * 200
-                    let x = size.width / 2 + cos(angle) * speed * t
-                    let y = size.height * 0.28 + sin(angle) * speed * t + t * t * 110
+                    let x = origin.x + cos(angle) * speed * t
+                    let y = origin.y + sin(angle) * speed * t + t * t * 110
                     var layer = context
                     layer.opacity = max(0, 1 - t / 3)
                     layer.translateBy(x: x, y: y); layer.rotate(by: .degrees(t * Double(index % 9 + 1) * 70))

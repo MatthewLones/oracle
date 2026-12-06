@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 struct OracleIntegrationsSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    private var sources: [IntegrationConnection] { store.integrations.connections(ownerID: store.me.id) }
+    private var sources: [IntegrationConnection] { store.integrations.connections(ownerID: store.me.id).filter { !$0.demo } }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -42,7 +42,7 @@ struct OracleIntegrationsSheet: View {
                                             IntegrationLogo(provider: provider)
                                             Text(provider.name).font(.system(size: 16, weight: .medium))
                                             Spacer(minLength: 6)
-                                            if let connection = store.integrations.connection(provider, ownerID: store.me.id) {
+                                            if let connection = store.integrations.connection(provider, ownerID: store.me.id), !connection.demo {
                                                 Text(connection.demo ? "Demo" : "Imported").font(.system(size: 11, weight: .medium)).foregroundStyle(DiscoveryStyle.forest)
                                             }
                                             Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(.secondary)
@@ -53,7 +53,6 @@ struct OracleIntegrationsSheet: View {
                             }.background(JournalStyle.surface.opacity(0.45), in: RoundedRectangle(cornerRadius: 23))
                         }
                     }
-                    Label("Stored on this iPhone", systemImage: "lock").font(.system(size: 12)).foregroundStyle(.secondary).padding(.bottom, 12)
                 }.padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 28)
             }.background(JournalStyle.background).scrollIndicators(.hidden)
                 .navigationTitle("").navigationBarTitleDisplayMode(.inline)
@@ -73,7 +72,7 @@ struct IntegrationDetailView: View {
     @State private var records: [IntegrationItem] = []
     @State private var access = NativeIntegrationAccess()
     private var ownerID: String { store.me.id }
-    private var connection: IntegrationConnection? { store.integrations.connection(provider, ownerID: ownerID) }
+    private var connection: IntegrationConnection? { store.integrations.connection(provider, ownerID: ownerID).flatMap { $0.demo ? nil : $0 } }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 27) {
@@ -93,6 +92,14 @@ struct IntegrationDetailView: View {
                 }
                 Text(provider.hint).font(.system(size: 15)).lineSpacing(5).foregroundStyle(.secondary)
                 VStack(spacing: 14) {
+                    if let url = provider.native ? URL(string: UIApplication.openSettingsURLString) : provider.exportURL {
+                        Link(destination: url) {
+                            HStack(spacing: 10) {
+                                Text("Open export settings")
+                                Image(systemName: "arrow.up.right")
+                            }.frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(.primary)
+                        }.buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("integration.export")
+                    }
                     Button {
                         if provider.native {
                             perform { try await access.request(provider); nativePicker = true }
@@ -100,17 +107,10 @@ struct IntegrationDetailView: View {
                     } label: {
                         HStack(spacing: 10) {
                             if busy { ProgressView() }
-                            Text(busy ? "Importing…" : provider.native ? "Choose \(provider == .reminders ? "lists" : "calendars")" : "Import export")
+                            Text(busy ? "Importing…" : "Import export")
                             if !busy { Image(systemName: provider.native ? "plus" : "arrow.down.doc") }
-                        }.frame(maxWidth: .infinity)
-                    }.buttonStyle(DiscoveryNeutralButton()).disabled(busy).accessibilityIdentifier("integration.import")
-                    if let url = provider.exportURL { Link("Open export settings", destination: url).font(.system(size: 13, weight: .medium)) }
-                    if connection == nil || connection?.demo == true {
-                        Button("Preview with demo data") {
-                            let owner = ownerID
-                            perform { try await store.integrations.importItems(IntegrationLibrary.demoItems(provider), provider: provider, ownerID: owner, demo: true) }
-                        }.font(.system(size: 13)).buttonStyle(.plain).foregroundStyle(.secondary).disabled(busy).accessibilityIdentifier("integration.demo")
-                    }
+                        }.frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(.primary)
+                    }.buttonStyle(OutlineButtonStyle()).disabled(busy).accessibilityIdentifier("integration.import")
                 }
                 if let error { Text(error).font(.system(size: 13)).foregroundStyle(.red).accessibilityIdentifier("integration.error") }
                 if let connection {
@@ -118,7 +118,7 @@ struct IntegrationDetailView: View {
                         Toggle(isOn: Binding(get: { self.connection?.enabled ?? false }, set: { value in
                             do { try store.integrations.setEnabled(value, provider: provider, ownerID: ownerID) } catch { self.error = error.localizedDescription }
                         })) { Text("Use in Oracle").font(.system(size: 15, weight: .medium)) }.tint(DiscoveryStyle.forest).disabled(busy).accessibilityIdentifier("integration.use-in-oracle")
-                        Text("Selected text becomes context for your Oracle calls. Original exports stay on this iPhone.").font(.system(size: 12)).lineSpacing(4).foregroundStyle(.secondary)
+                        Text("Selected text becomes context for your Oracle calls.").font(.system(size: 12)).lineSpacing(4).foregroundStyle(.secondary)
                         if connection.limited { Text("Some text remains in your saved export for a later import pass.").font(.system(size: 12)).foregroundStyle(.secondary) }
                     }
                     VStack(alignment: .leading, spacing: 14) {
@@ -136,6 +136,7 @@ struct IntegrationDetailView: View {
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .task(id: ownerID + (connection?.version ?? "")) {
                 let owner = ownerID; records = []
+                guard connection != nil else { return }
                 let loaded = await store.integrations.items(provider: provider, ownerID: owner)
                 if !Task.isCancelled && ownerID == owner { records = loaded }
             }
