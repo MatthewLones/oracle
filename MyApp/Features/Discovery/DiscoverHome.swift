@@ -87,7 +87,12 @@ struct DiscoverHome: View {
                             .offset(x: diameter * 0.36, y: -diameter * 0.30)
                     }
                 }.frame(height: diameter + 16)
-                Text(title).font(JournalStyle.heading(29)).tracking(-0.5)
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    Text(title).font(JournalStyle.heading(29)).tracking(-0.5)
+                    Text(String(entries.count)).font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                        .padding(.horizontal, 7).padding(.vertical, 4).background(JournalStyle.field, in: Capsule())
+                        .accessibilityIdentifier("discovery.count.\(kind.rawValue)")
+                }
             }.frame(maxWidth: .infinity, minHeight: 230, maxHeight: .infinity)
                 .foregroundStyle(.primary).contentShape(Rectangle())
         }.buttonStyle(.plain)

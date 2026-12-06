@@ -33,6 +33,12 @@ test('future role guidance is independently configurable', () => {
   assert.equal(value.delegation.responses.instructions, 'Discuss reflections when asked.');
   assert.equal(value.delegation.responses.model, 'test-model');
 });
+test('only the selected question is added to a call, without earlier answers', () => {
+  const value = makeSession({ question: 'What feels like home?', history: ['private earlier answer'] }, {});
+  assert.match(value.instructions, /What feels like home/);
+  assert.doesNotMatch(JSON.stringify(value), /private earlier answer/);
+  assert.equal(value.store, false);
+});
 test('accepts aligned PCM16 chunks and rejects malformed or oversized input', () => {
   assert.equal(isAudioAppend({ type: 'session.input_audio.append', audio: Buffer.from([0, 1]).toString('base64') }), true);
   for (const audio of ['', 'garbage', 'AA==', 'a'.repeat(131076)]) assert.equal(isAudioAppend({ type: 'session.input_audio.append', audio }), false);

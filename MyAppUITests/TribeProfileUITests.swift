@@ -10,125 +10,181 @@ final class OracleProfileUITests: XCTestCase {
     private func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-demo", "--snapshot", "--light"] + extra
-        app.launch()
-        return app
+        app.launch(); return app
     }
     private func capture(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
-    func testHomeVoiceControlsAndDiscoverNavigation() {
-        let app = launch()
-        XCTAssertTrue(app.buttons["oracle.call"].waitForExistence(timeout: 8))
-        XCTAssertEqual(app.buttons["oracle.call"].frame.midX, app.frame.midX, accuracy: 2)
-        XCTAssertTrue(app.staticTexts["home-date"].exists)
-        XCTAssertTrue(app.buttons["home.settings"].exists)
-        XCTAssertTrue(app.buttons["home.questions"].exists)
-        XCTAssertTrue(app.buttons["home.capture.video"].exists)
-        XCTAssertTrue(app.buttons["home.capture.audio"].exists)
-        let tabs = ["home", "friends", "capture", "messages", "profile"].map { app.buttons["tab.\($0)"] }
-        for index in 1..<tabs.count { XCTAssertLessThan(tabs[index - 1].frame.midX, tabs[index].frame.midX) }
-        XCTAssertFalse(app.scrollViews["home-feed"].exists)
-        capture(app, "Oracle Voice Home")
-        app.buttons["home.capture.audio"].tap()
-        XCTAssertTrue(app.buttons["audio-record"].waitForExistence(timeout: 5))
-        app.buttons["close-capture"].tap()
-        app.buttons["home.capture.video"].tap()
-        XCTAssertTrue(app.buttons["camera-shutter"].waitForExistence(timeout: 5))
-        app.buttons["close-capture"].tap()
-        app.buttons["tab.friends"].tap()
-        XCTAssertTrue(app.staticTexts["Found You"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Waiting On"].exists)
-        XCTAssertFalse(app.buttons["oracle.call"].exists)
-        capture(app, "Oracle Discover")
-        app.buttons["tab.messages"].tap()
-        XCTAssertTrue(app.staticTexts["Messages"].waitForExistence(timeout: 5))
+    private func dismissNotice(_ app: XCUIApplication) {
+        if app.otherElements["discovery.notice"].waitForExistence(timeout: 2) {
+            capture(app, "Oracle Discovery Notice")
+            app.buttons["discovery.notice.close"].tap()
+        }
     }
-    func testProfileCardFlipsAndVoicePreferencesAreSelectable() {
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<6 where !element.isHittable { app.scrollViews["profile.recordings"].swipeUp() }
+        XCTAssertTrue(element.isHittable)
+    }
+    func testHomeHasFourTabsAndSeparateRecordingVideoAndCallControls() {
         let app = launch()
-        app.buttons["home.settings"].tap()
-        XCTAssertTrue(app.buttons["oracle.settings.voice"].waitForExistence(timeout: 5))
-        app.buttons["oracle.settings.voice"].tap()
-        app.buttons["Pearl"].tap()
-        app.buttons["oracle.settings.accent"].tap()
-        app.buttons["British"].tap()
-        app.buttons["oracle.settings.style"].tap()
-        app.buttons["Calm"].tap()
-        capture(app, "Oracle Voice Settings")
-        app.buttons["settings.close"].tap()
+        let orb = app.buttons["oracle.record"]
+        XCTAssertTrue(orb.waitForExistence(timeout: 8))
+        XCTAssertEqual(orb.frame.midX, app.frame.midX, accuracy: 2)
+        XCTAssertEqual(orb.value as? String, "Idle")
+        XCTAssertFalse(app.staticTexts["home-date"].exists)
+        XCTAssertFalse(app.buttons["home.settings"].exists)
+        XCTAssertFalse(app.buttons["home.capture.audio"].exists)
+        XCTAssertFalse(app.buttons["tab.capture"].exists)
+        let video = app.buttons["home.capture.video"], call = app.buttons["oracle.call"]
+        XCTAssertGreaterThanOrEqual(video.frame.width, 55)
+        XCTAssertGreaterThanOrEqual(call.frame.width, 55)
+        XCTAssertLessThan(video.frame.midY, orb.frame.midY)
+        XCTAssertGreaterThan(call.frame.midY, orb.frame.midY)
+        let tabs = ["home", "friends", "messages", "profile"].map { app.buttons["tab.\($0)"] }
+        for index in 1..<tabs.count { XCTAssertLessThan(tabs[index - 1].frame.midX, tabs[index].frame.midX) }
+        capture(app, "Oracle Recorder Home")
+        video.tap()
+        XCTAssertTrue(app.buttons["camera-shutter"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["capture-mode.audio"].exists)
+        XCTAssertFalse(app.buttons["capture-mode.record"].exists)
+        capture(app, "Oracle Camera Drawer")
+        app.buttons["close-capture"].tap()
+    }
+    func testQuestionSelectionTextAnswerRewardAndFollowup() {
+        let app = launch()
+        app.buttons["home.questions"].tap()
+        let question = app.buttons["questions.card.small-moment"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        capture(app, "Oracle Questions")
+        question.tap()
+        let selected = app.buttons["oracle.selected-question"]
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["oracle.record"].value as? String, "Idle")
+        capture(app, "Oracle Selected Question")
+        selected.tap()
+        let text = app.textViews["reflection.text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.tap(); text.typeText("The walk home with my friend. We finally had time to slow down and talk about what mattered this week.")
+        app.buttons["reflection.text.save"].tap()
+        XCTAssertTrue(app.otherElements["reflection.reward"].waitForExistence(timeout: 5))
+        capture(app, "Oracle Reflection Reward")
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.buttons["oracle.selected-question"].exists)
+        app.buttons["home.questions"].tap()
+        XCTAssertFalse(app.buttons["questions.card.small-moment"].exists)
+        let followup = app.buttons["questions.card.small-moment-meaning"]
+        for _ in 0..<6 where !followup.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(followup.isHittable)
+        app.terminate(); app.launchArguments = ["--light"]; app.launch()
+        app.buttons["home.questions"].tap()
+        XCTAssertFalse(app.buttons["questions.card.small-moment"].exists)
+    }
+    func testOrbAudioAnswerSavesAndEarnsPointsWithoutTranscriptUI() {
+        let app = launch(["--capture-fixture-audio"])
+        app.buttons["home.questions"].tap()
+        app.buttons["questions.card.small-moment"].tap()
+        let orb = app.buttons["oracle.record"]
+        orb.tap()
+        let recording = NSPredicate(format: "value == %@", "Recording")
+        expectation(for: recording, evaluatedWith: orb)
+        waitForExpectations(timeout: 5)
+        capture(app, "Oracle Recording Answer")
+        orb.tap()
+        XCTAssertTrue(app.otherElements["reflection.reward"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        app.buttons["tab.profile"].tap()
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.recording.publication-")).firstMatch
+        scrollTo(saved, in: app)
+        saved.tap()
+        XCTAssertTrue(app.buttons["play-audio"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["oracle.transcript.user"].exists)
+    }
+    func testQuestionVideoUsesCameraOnlyThenShowsReward() {
+        let app = launch(["--capture-fixture-video"])
+        app.buttons["home.questions"].tap()
+        app.buttons["questions.card.small-moment"].tap()
+        app.buttons["home.capture.video"].tap()
+        XCTAssertTrue(app.otherElements["reflection.reward"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["capture-mode.audio"].exists)
+        capture(app, "Oracle Video Answer Reward")
+    }
+    func testDiscoverNoticeCountsFriendsSwipeAndSearch() {
+        let app = launch()
+        app.buttons["tab.friends"].tap()
+        dismissNotice(app)
+        XCTAssertTrue(app.buttons["discovery.search"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Your QR code"].exists)
+        XCTAssertTrue(app.staticTexts["Found You"].exists)
+        XCTAssertTrue(app.staticTexts["Waiting On"].exists)
+        XCTAssertTrue(app.staticTexts["discovery.count.incoming"].exists)
+        capture(app, "Oracle Discover Piles")
+        app.buttons["discovery.mode.friends"].tap()
+        XCTAssertTrue(app.scrollViews["friends.rolodex"].waitForExistence(timeout: 5))
+        let friend = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "friends.person.")).firstMatch
+        XCTAssertTrue(friend.waitForExistence(timeout: 5))
+        capture(app, "Oracle Friends Rolodex")
+        app.scrollViews["friends.rolodex"].swipeRight()
+        app.buttons["discovery.search"].tap()
+        let prompt = app.textFields["discovery.prompt"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        prompt.tap(); prompt.typeText("A friend to go on long walks with")
+        app.buttons["oracle.submit"].tap()
+        let candidate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.candidate.")).firstMatch
+        XCTAssertTrue(candidate.waitForExistence(timeout: 10))
+        capture(app, "Oracle Discovery Search")
+    }
+    func testDiscoveryUnwrapShowsProfileCardAndActivityWithoutBook() {
+        let app = launch()
+        app.buttons["tab.friends"].tap()
+        XCTAssertTrue(app.buttons["discovery.notice.open"].waitForExistence(timeout: 5))
+        app.buttons["discovery.notice.open"].tap()
+        let wrapping = app.buttons["discovery.unwrap"]
+        XCTAssertTrue(wrapping.waitForExistence(timeout: 5))
+        wrapping.tap()
+        XCTAssertTrue(app.buttons["profile.share"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["profile.username"].exists)
+        XCTAssertFalse(app.buttons["discovery.profile.book"].exists)
+        XCTAssertFalse(app.buttons["discovery.profile.source"].exists)
+        capture(app, "Oracle Unwrapped Profile")
+        app.scrollViews["discovery.card.scroll"].swipeUp()
+        XCTAssertTrue(app.descendants(matching: .any)["discovery.deck.activity"].waitForExistence(timeout: 5))
+        capture(app, "Oracle First Activity")
+    }
+    func testProfileKnowledgeCardStatsIntegrationsAndVoiceSettings() {
+        let app = launch()
         app.buttons["tab.profile"].tap()
         let card = app.otherElements["profile.card"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
-        capture(app, "Oracle Profile Card Front")
+        XCTAssertTrue(app.otherElements["profile.knowledge"].exists)
+        capture(app, "Oracle Knowledge Profile")
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         XCTAssertTrue(app.staticTexts["profile.statistics.count"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["profile.statistics.minutes"].exists)
-        XCTAssertTrue(app.staticTexts["profile.statistics.streak"].exists)
-        XCTAssertTrue(app.buttons["tab.home"].isHittable)
-        XCTAssertTrue(app.buttons["tab.profile"].isHittable)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.day.options.")).firstMatch.isHittable)
-        Thread.sleep(forTimeInterval: 0.6)
-        capture(app, "Oracle Profile Card Stats")
+        capture(app, "Oracle Profile Statistics")
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 5))
         app.buttons["settings"].tap()
-        XCTAssertTrue(app.buttons["oracle.settings.style"].exists)
+        let voice = app.buttons["oracle.settings.voice"]
+        for _ in 0..<4 where !voice.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        voice.tap(); app.buttons["Pearl"].tap()
+        app.buttons["oracle.settings.accent"].tap(); app.buttons["British"].tap()
+        app.buttons["oracle.settings.style"].tap(); app.buttons["Calm"].tap()
+        capture(app, "Oracle Call Voice Settings")
+        app.buttons["settings.close"].tap()
+        let integrations = app.buttons["profile.integrations"]
+        scrollTo(integrations, in: app); integrations.tap()
+        XCTAssertTrue(app.staticTexts["No connections"].waitForExistence(timeout: 5))
     }
-    func testProfileMatchesDailyContactLayoutAndDevSwitchesAccount() {
-        let app = launch()
-        app.buttons["tab.profile"].tap()
-        XCTAssertTrue(app.staticTexts["profile.username"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["profile.username"].label, "johnstone_")
-        XCTAssertTrue(app.buttons["profile.share"].exists)
-        XCTAssertTrue(app.buttons["settings"].exists)
-        XCTAssertFalse(app.staticTexts["Recaps"].exists)
-        XCTAssertFalse(app.buttons["profile-book"].exists)
-        XCTAssertFalse(app.staticTexts["Getting Started:"].exists)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.day.add.")).firstMatch.exists)
-        let recording = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.recording.")).firstMatch
-        let duration = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.duration.")).firstMatch
-        XCTAssertTrue(duration.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(duration.frame.maxY, recording.frame.maxY)
-        XCTAssertGreaterThanOrEqual(duration.frame.minY, recording.frame.minY)
-        capture(app, "Oracle Profile")
-        app.buttons["settings"].tap()
-        XCTAssertTrue(app.staticTexts["Make yourself at home"].waitForExistence(timeout: 5))
-        app.buttons["settings.dev"].tap()
-        let matt = app.buttons["dev.account.matt"]
-        for _ in 0..<5 where !matt.isHittable { app.scrollViews.firstMatch.swipeUp() }
-        XCTAssertTrue(matt.isHittable)
-        matt.tap()
-        XCTAssertTrue(app.staticTexts["profile.username"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["profile.username"].label, "matt")
-        capture(app, "Oracle Matt Profile")
-        app.terminate(); app.launchArguments = ["--light"]; app.launch()
-        app.buttons["tab.profile"].tap()
-        XCTAssertEqual(app.staticTexts["profile.username"].label, "matt")
-    }
-    func testOracleCallsHaveDistinctTilesAndSavedTranscripts() {
+    func testSavedCallsHaveAudioButNoVisibleTranscript() {
         let app = launch(["--oracle-call-preview"])
         app.buttons["tab.profile"].tap()
         let call = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.recording.oracle-call-")).firstMatch
-        XCTAssertTrue(call.waitForExistence(timeout: 5))
+        scrollTo(call, in: app)
         XCTAssertTrue(call.staticTexts["Oracle"].exists)
-        capture(app, "Oracle Saved Call Tile")
         call.tap()
-        XCTAssertTrue(app.staticTexts["Can you hear me?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Yes, I can hear you."].exists)
-        capture(app, "Oracle Saved Call Transcript")
-    }
-    func testOnlyVideoAndAudioCaptureModesRemain() {
-        let app = launch()
-        app.buttons["tab.profile"].tap()
-        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.day.add.")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["capture-mode.record"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["capture-mode.audio"].exists)
-        XCTAssertFalse(app.buttons["capture-mode.photo"].exists)
-        XCTAssertFalse(app.buttons["capture-mode.library"].exists)
-        XCTAssertFalse(app.buttons["capture-mode.note"].exists)
-        app.buttons["capture-mode.audio"].tap()
-        XCTAssertTrue(app.buttons["audio-record"].waitForExistence(timeout: 5))
-        capture(app, "Oracle Audio Capture")
+        XCTAssertTrue(app.buttons["play-audio"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Can you hear me?"].exists)
+        XCTAssertFalse(app.staticTexts["Yes, I can hear you."].exists)
+        capture(app, "Oracle Saved Call Audio")
     }
     func testContactsCanBeEditedAndPersistOnTheProfile() {
         let app = launch()
@@ -150,22 +206,5 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any)["profile.contact.instagram"].label, "Instagram: evan.test")
         XCTAssertEqual(app.descendants(matching: .any)["profile.contact.snapchat"].label, "Snapchat: evan.snap")
         XCTAssertEqual(app.descendants(matching: .any)["profile.contact.phone"].label, "Phone number: 5550100")
-    }
-    func testVideoSavesImmediatelyToProfileWithoutComposer() {
-        assertImmediateSave(kind: "video")
-    }
-    func testAudioSavesImmediatelyToProfileWithoutComposer() {
-        assertImmediateSave(kind: "audio")
-    }
-    private func assertImmediateSave(kind: String) {
-        let app = launch(["--capture-fixture-\(kind)"])
-        app.buttons["tab.capture"].tap()
-        let recording = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.recording.publication-")).firstMatch
-        XCTAssertTrue(recording.waitForExistence(timeout: 12))
-        XCTAssertTrue(app.staticTexts["profile.username"].exists)
-        XCTAssertFalse(app.buttons["composer.publish"].exists)
-        capture(app, "Oracle saved \(kind)")
-        recording.tap()
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
     }
 }

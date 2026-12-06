@@ -10,6 +10,7 @@ private enum CaptureMode: String, CaseIterable, Identifiable {
 struct AddMediaSheet: View {
     let date: Date
     var initialKind: MediaKind = .video
+    var videoOnly = true
     var initialPurpose: PostPurpose = .dailyReflection
     var questionID: String? = nil
     var questionText: String? = nil
@@ -73,7 +74,7 @@ struct AddMediaSheet: View {
                     Button("Retry saving") { savePendingCapture() }.accessibilityIdentifier("capture.retry-save")
                 }
             }
-            modeBar.gesture(modeSwipe)
+            if !videoOnly { modeBar.gesture(modeSwipe) }
         }.safeAreaPadding(.top, 12).background(JournalStyle.background).foregroundStyle(.primary)
             .presentationBackground(JournalStyle.background).interactiveDismissDisabled(locked)
             .onAppear { mode = initialKind == .audio ? .audio : .record; viewActive = true; store.isCapturingMedia = true; activateMode() }
@@ -235,7 +236,7 @@ struct AddMediaSheet: View {
         }.padding(.horizontal, 10).padding(.bottom, 4)
     }
     private var modeSwipe: some UIGestureRecognizerRepresentable {
-        HorizontalPanGesture(enabled: !locked && pendingURL == nil) { translation, _, cancelled in
+        HorizontalPanGesture(enabled: !videoOnly && !locked && pendingURL == nil) { translation, _, cancelled in
             guard !cancelled, !locked, pendingURL == nil, abs(translation.width) > 65 else { return }
             if translation.width < 0 { mode = .audio } else { mode = .record }
         }

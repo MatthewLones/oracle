@@ -44,7 +44,11 @@ import XCTest
         XCTAssertGreaterThan(rms((count * 5 / 8)..<(count * 7 / 8)), 0.05, "The AI must be audible.")
     }
     func testSavedCallKeepsTranscriptOwnerAndPrivateAudienceWithoutDuplicating() async throws {
-        let (manifest, folder) = try recording()
+        let prepared = try recording()
+        var manifest = prepared.0
+        let folder = prepared.1
+        manifest.questionID = "small-moment"
+        manifest.questionText = QuestionMasterLibrary.question("small-moment")?.text
         let result = try await OracleCallArchive.mix(in: folder)
         let store = store()
         let old = store.state.seed.photos
@@ -55,6 +59,9 @@ import XCTest
         XCTAssertEqual(call.ownerID, "matt")
         XCTAssertEqual(call.oracleCall?.transcript, manifest.transcript)
         XCTAssertEqual(call.kind, .audio)
+        XCTAssertEqual(store.state.tribe.posts[call.id]?.questionID, "small-moment")
+        XCTAssertEqual(store.reflections.snapshot(for: "matt").awards.count, 1)
+        XCTAssertTrue(store.reflections.snapshot(for: "evan").awards.isEmpty)
         XCTAssertNil(store.photo(call.id), "Other accounts cannot see a private call.")
         store.state.tribe.posts.removeValue(forKey: call.id)
         XCTAssertNil(store.photo(call.id), "Damaged metadata cannot expose a call.")

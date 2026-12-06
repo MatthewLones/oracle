@@ -71,6 +71,8 @@ struct OracleCallManifest: Codable {
     let preferences: OracleVoicePreferences
     var transcript: [OracleTranscriptFragment] = []
     var completed = false
+    var questionID: String? = nil
+    var questionText: String? = nil
 }
 
 struct ProfileRecordingStatistics: Equatable {
@@ -114,16 +116,25 @@ extension AppStore {
               filename == "OracleCalls/\(manifest.id)/audio.m4a",
               MediaLibrary.shared.url(for: filename) != nil, duration.isFinite, duration > 0 else { return false }
         if let existing = state.seed.photos.first(where: { $0.id == id }) {
-            return existing.ownerID == manifest.ownerID && existing.filename == filename
+            let matches = existing.ownerID == manifest.ownerID && existing.filename == filename
+            if matches, let questionID = manifest.questionID {
+                reflections.complete(ownerID: manifest.ownerID, questionID: questionID, answerID: id, duration: duration)
+            }
+            return matches
         }
         let metadata = OracleCallMetadata(id: manifest.id, duration: duration, voice: manifest.preferences.voice,
             accent: manifest.preferences.accent, speakingStyle: manifest.preferences.speakingStyle, transcript: manifest.transcript)
         var candidate = state
         candidate.seed.photos.append(JournalPhoto(id: id, ownerID: manifest.ownerID, filename: filename,
             date: manifest.date, location: "", kind: .audio, isReflection: true, oracleCall: metadata))
-        candidate.tribe.posts[id] = PostContext(purpose: .dailyReflection, audience: .privateOnly, includeInBook: false,
-                                               bookRecipientIDs: [], discoveryEligible: false)
-        return commitState(candidate)
+        candidate.tribe.posts[id] = PostContext(purpose: .dailyReflection, audience: .privateOnly,
+                                               questionID: manifest.questionID, questionText: manifest.questionText,
+                                               includeInBook: false, bookRecipientIDs: [], discoveryEligible: false)
+        let saved = commitState(candidate)
+        if saved, let questionID = manifest.questionID {
+            reflections.complete(ownerID: manifest.ownerID, questionID: questionID, answerID: id, duration: duration)
+        }
+        return saved
     }
 
     func recoverOracleCalls(identifiers: Set<String>? = nil) async {

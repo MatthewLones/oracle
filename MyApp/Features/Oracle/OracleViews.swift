@@ -53,7 +53,6 @@ struct OracleCallDetailView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     InlineJournalMedia(photo: recording).frame(height: 250)
-                    if let metadata = recording.oracleCall { OracleTranscriptView(fragments: metadata.transcript) }
                 }
             }.navigationTitle("Oracle").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }

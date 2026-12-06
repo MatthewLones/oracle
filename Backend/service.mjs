@@ -28,10 +28,12 @@ export function makeSession(settings, configuration) {
   const accent = accents.includes(settings.accent) ? settings.accent : 'Australian';
   const style = styles.includes(settings.speakingStyle) ? settings.speakingStyle : 'Confident';
   const role = configuration.ORACLE_ROLE_INSTRUCTIONS || '';
+  const question = typeof settings.question === 'string' ? settings.question.trim().slice(0, 1000) : '';
   return {
     model: configuration.ORACLE_LIVE_MODEL || 'gpt-live-1.1',
     store: false,
-    instructions: [`Speak in ${accent} English with a ${style.toLowerCase()}, natural conversational style. Follow the caller's lead.`, role].filter(Boolean).join('\n'),
+    instructions: [`Speak in ${accent} English with a ${style.toLowerCase()}, natural conversational style. Follow the caller's lead.`, role,
+      question ? `The caller chose this reflection question: ${JSON.stringify(question)}. Help them reflect on it at their own pace.` : ''].filter(Boolean).join('\n'),
     audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice } },
     delegation: {
       type: 'responses',

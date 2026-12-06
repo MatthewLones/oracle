@@ -412,6 +412,16 @@ final class DiscoveryModel {
         notifiedMatchIDs.insert(match.id)
         return match
     }
+    func claimNewDiscoveryNotice() -> DiscoveryEntry? {
+        guard let entry = foundEntries.first(where: { !$0.revealed && !notifiedMatchIDs.contains($0.id)
+            && !notifiedMatchIDs.contains(noticeKey($0)) }) else { return nil }
+        notifiedMatchIDs.insert(noticeKey(entry))
+        return entry
+    }
+    var unreadDiscoveryCount: Int {
+        foundEntries.filter { !$0.revealed && !notifiedMatchIDs.contains($0.id) && !notifiedMatchIDs.contains(noticeKey($0)) }.count
+    }
+    private func noticeKey(_ entry: DiscoveryEntry) -> String { "\(entry.isReady ? "ready" : "incoming")-\(entry.id)" }
 
     private struct Snapshot: Codable {
         var version = 1

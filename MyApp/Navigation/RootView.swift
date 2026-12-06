@@ -2,12 +2,11 @@ import SwiftUI
 import UIKit
 
 enum AppTab: String, CaseIterable {
-    case home = "Home", friends = "Discover", capture = "Record", messages = "Messages", profile = "Profile"
+    case home = "Oracle", friends = "Discover", messages = "Messages", profile = "Profile"
     var symbol: String {
         switch self {
-        case .home: "house"
+        case .home: "waveform.circle"
         case .friends: "person.2"
-        case .capture: "record.circle"
         case .messages: "bubble.left"
         case .profile: "person.crop.circle"
         }
@@ -32,7 +31,6 @@ private struct AccountRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var discovery: DiscoveryModel
     @State private var linkedPerson: Person?
-    @State private var addingMedia = false
     @State private var conversationPerson: Person?
     @State private var keyboardVisible = false
 
@@ -48,7 +46,7 @@ private struct AccountRootView: View {
         VStack(spacing: 0) {
             TabView(selection: $selected) {
                 // Hide the system bar from each tab so switching tabs cannot reveal it above AppTabBar.
-                Tab("Home", systemImage: "house", value: AppTab.home) {
+                Tab("Oracle", systemImage: "waveform.circle", value: AppTab.home) {
                     NavigationStack {
                         HomeView(model: discovery, onMessage: openConversation, onSaved: { selected = .profile })
                             .toolbar(.hidden, for: .navigationBar)
@@ -74,7 +72,7 @@ private struct AccountRootView: View {
             }
             // Give every navigation stack real layout space above the persistent toolbar.
             if !keyboardVisible {
-                AppTabBar(selection: $selected) { addingMedia = true }
+                AppTabBar(selection: $selected, discoveries: discovery.unreadDiscoveryCount)
             }
         }
         .background(JournalStyle.background)
@@ -107,9 +105,6 @@ private struct AccountRootView: View {
             linkedPerson = person
         }
         .sensoryFeedback(.selection, trigger: selected) { _, _ in store.state.hapticsEnabled }
-        .sheet(isPresented: $addingMedia) {
-            AddMediaSheet(date: store.displayDate, onSaved: { selected = .profile }).journalSheet()
-        }
         .alert("Couldn't save changes", isPresented: Binding(
             get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
         )) { Button("OK") { store.errorMessage = nil } } message: {
@@ -126,7 +121,7 @@ private struct AccountRootView: View {
 private struct AppTabBar: View {
     @Environment(AppStore.self) private var store
     @Binding var selection: AppTab
-    var addMedia: () -> Void
+    var discoveries = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bounceCounts: [AppTab: Int] = [:]
 
@@ -134,10 +129,8 @@ private struct AppTabBar: View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 Button {
-                    if tab == .capture {
-                        bounceCounts[tab, default: 0] += 1
-                        addMedia()
-                    } else if selection != tab {
+                    if selection != tab {
+                        OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
                         bounceCounts[tab, default: 0] += 1
                         selection = tab
                     }
@@ -145,10 +138,16 @@ private struct AppTabBar: View {
                     tabIcon(tab).font(.system(size: 25, weight: .regular))
                         .foregroundStyle(selection == tab ? Color.primary : Color.secondary)
                         .frame(maxWidth: .infinity).frame(height: 49)
+                        .overlay(alignment: .top) {
+                            if tab == .friends && discoveries > 0 {
+                                Text(String(discoveries)).font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                                    .padding(.horizontal, 4).frame(minWidth: 15, minHeight: 15)
+                                    .background(DiscoveryStyle.forest, in: Capsule()).offset(x: 16, y: 2)
+                            }
+                        }
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(tab.rawValue)
-                    .disabled(tab == .capture && store.isCapturingMedia)
-                    .accessibilityIdentifier(tab == .capture ? "tab.capture" : tab == .friends ? "tab.friends" : "tab.\(tab.rawValue.lowercased())")
+                    .accessibilityIdentifier(tab == .home ? "tab.home" : tab == .friends ? "tab.friends" : "tab.\(tab.rawValue.lowercased())")
                     .accessibilityAddTraits(selection == tab ? .isSelected : [])
             }
         }

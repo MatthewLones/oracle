@@ -8,96 +8,121 @@ struct HomeView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     @State private var call = OracleCallController()
-    @State private var showingSettings = false
-    @State private var showingQuestions = false
-    @State private var capture: HomeCapture?
+    @State private var memo = OracleMemoRecorder()
+    @State private var selectedQuestion: ReflectionQuestion?
+    @State private var sheet: HomeOracleSheet?
+    @State private var pendingReward: ReflectionAward?
     @State private var visible = false
+    private var busy: Bool { call.isBusy || memo.isBusy }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            GeometryReader { geometry in
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(spacing: 12) {
-                            let diameter = min(292.0, geometry.size.width - 48)
-                            ZStack(alignment: .top) {
-                                Button { call.toggle(store: store) } label: {
-                                    OracleVoiceOrb(activity: call.activity, active: visible)
-                                        .frame(width: diameter, height: diameter).contentShape(Circle())
-                                }.buttonStyle(.plain).disabled(call.phase == .saving)
-                                    .accessibilityLabel(call.isBusy ? "End Oracle call" : "Call Oracle")
-                                    .accessibilityIdentifier("oracle.call")
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 18) {
+                    Spacer(minLength: 8)
+                    let diameter = max(180, min(300, geometry.size.width - 70))
+                    ZStack {
+                        Button { memo.toggle(store: store, question: selectedQuestion) } label: {
+                            OracleVoiceOrb(activity: call.isBusy ? call.activity : memo.audio.level, active: visible)
+                                .frame(width: diameter, height: diameter).contentShape(Circle())
+                        }.buttonStyle(.plain).disabled(call.isBusy || memo.saving)
+                            .accessibilityLabel(memo.isBusy ? "Save audio recording" : "Record audio")
+                            .accessibilityIdentifier("oracle.record")
+                            .accessibilityValue(memo.audio.isRecording ? "Recording" : "Idle")
+                        VStack {
+                            HStack {
+                                Spacer()
+                                OracleRoundButton(symbol: "video", label: "Record video") {
+                                    OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
+                                    sheet = .camera(selectedQuestion)
+                                }.disabled(busy).accessibilityIdentifier("home.capture.video")
+                            }
+                            Spacer()
+                            HStack {
+                                Spacer()
+                                OracleRoundButton(symbol: call.isBusy ? "phone.down.fill" : "phone", label: call.isBusy ? "End Oracle call" : "Call Oracle", selected: call.isBusy) {
+                                    OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
+                                    call.toggle(store: store, question: selectedQuestion)
+                                }.disabled(memo.isBusy || call.phase == .saving).accessibilityIdentifier("oracle.call")
                                     .accessibilityValue(call.phase == .active ? "Connected" : call.phase == .connecting ? "Connecting" : "Idle")
-                                HStack {
-                                    captureButton("video", label: "Record video", kind: .video)
-                                    Spacer()
-                                    captureButton("waveform", label: "Record audio", kind: .audio)
-                                }.frame(width: diameter - 10).offset(y: 4)
                             }
-                            Group {
-                                if call.phase == .connecting || call.phase == .saving { ProgressView().controlSize(.small) }
-                                else if call.phase == .active { Circle().fill(.red).frame(width: 6, height: 6) }
-                                else { Color.clear.frame(width: 6, height: 6) }
-                            }.frame(height: 14)
-                            if !call.fragments.isEmpty {
-                                OracleTranscriptView(fragments: call.fragments)
-                                Color.clear.frame(height: 1).id("transcript-bottom")
-                            }
-                        }.frame(maxWidth: .infinity, minHeight: call.fragments.isEmpty ? geometry.size.height : nil,
-                                alignment: call.fragments.isEmpty ? .center : .top)
-                            .padding(.top, call.fragments.isEmpty ? 0 : 16)
-                            .padding(.bottom, 18)
-                    }.scrollIndicators(.hidden)
-                        .onChange(of: call.fragments.count) { _, _ in
-                            withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("transcript-bottom", anchor: .bottom) }
-                        }
+                        }.frame(width: min(350, geometry.size.width - 32), height: diameter - 15)
+                    }.frame(maxWidth: .infinity).frame(height: diameter + 24)
+                    HStack(spacing: 7) {
+                        if memo.audio.isRecording {
+                            Circle().fill(.red).frame(width: 6, height: 6)
+                            Text(RecordingDuration.label(memo.audio.duration)).font(.system(size: 12, design: .monospaced))
+                        } else if call.phase == .active {
+                            Image(systemName: "phone.fill").font(.system(size: 11)).foregroundStyle(DiscoveryStyle.forest)
+                        } else if memo.isBusy || call.phase == .connecting || call.phase == .saving { ProgressView().controlSize(.small) }
+                    }.frame(height: 16).accessibilityIdentifier("oracle.recording.state")
+                    if let question = selectedQuestion {
+                        Button { sheet = .text(question) } label: {
+                            HStack(alignment: .top, spacing: 13) {
+                                Text(question.text).font(JournalStyle.heading(25)).tracking(-0.5).multilineTextAlignment(.leading)
+                                Image(systemName: "pencil").font(.system(size: 15)).padding(.top, 5).foregroundStyle(.secondary)
+                            }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(JournalStyle.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 24))
+                        }.buttonStyle(.plain).padding(.horizontal, 24).disabled(busy)
+                            .accessibilityIdentifier("oracle.selected-question")
+                    }
+                    OracleRoundButton(symbol: "list.bullet.rectangle", label: "Questions", size: 54) {
+                        OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled); sheet = .questions
+                    }.disabled(busy).accessibilityIdentifier("home.questions")
+                    Spacer(minLength: 28)
+                }.frame(maxWidth: .infinity, minHeight: geometry.size.height)
+            }.scrollIndicators(.hidden)
+        }.background(JournalStyle.background)
+            .onAppear { visible = true; receiveAward(); presentRewardIfReady() }
+            .onDisappear { visible = false; memo.finish(); call.end() }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { memo.finish(); call.end() } }
+            .onChange(of: memo.audio.isRecording) { before, after in if before && !after { memo.finish() } }
+            .onChange(of: memo.isBusy) { _, _ in presentRewardIfReady() }
+            .onChange(of: call.phase) { _, _ in presentRewardIfReady() }
+            .onChange(of: store.reflections.latestAward?.id) { _, _ in receiveAward(); presentRewardIfReady() }
+            .task { await store.recoverOracleCalls() }
+            .sheet(item: $sheet, onDismiss: presentRewardIfReady) { selection in
+                switch selection {
+                case .questions:
+                    OracleQuestionList { selectedQuestion = $0 }.journalSheet().presentationDetents([.medium, .large])
+                case .text(let question):
+                    OracleTextAnswerSheet(question: question) { receiveAward() }.journalSheet()
+                case .camera(let question):
+                    AddMediaSheet(date: store.displayDate, videoOnly: true, initialPurpose: question == nil ? .dailyReflection : .note,
+                        questionID: question?.id, questionText: question?.text, onSaved: {
+                            if question == nil { onSaved() } else { receiveAward() }
+                        }).journalSheet().presentationDetents([.fraction(0.88), .large])
+                case .reward(let award):
+                    ReflectionRewardSheet(award: award).journalSheet().presentationDetents([.height(470)])
                 }
             }
-        }.background(JournalStyle.background)
-            .onAppear { visible = true }
-            .onDisappear { visible = false; call.end() }
-            .onChange(of: scenePhase) { _, phase in if phase == .background { call.end() } }
-            .task { await store.recoverOracleCalls() }
-            .sheet(isPresented: $showingSettings) { SettingsSheet().journalSheet() }
-            .sheet(isPresented: $showingQuestions) { QuestionMasterDrawer().journalSheet() }
-            .sheet(item: $capture) { selection in
-                AddMediaSheet(date: store.displayDate, initialKind: selection.kind, onSaved: onSaved).journalSheet()
-            }
-            .alert("Oracle", isPresented: Binding(get: { call.errorMessage != nil }, set: { if !$0 { call.errorMessage = nil } })) {
-                Button("OK") { call.errorMessage = nil }
-            } message: { Text(call.errorMessage ?? "") }
+            .alert("Oracle", isPresented: Binding(get: { call.errorMessage != nil || memo.errorMessage != nil }, set: {
+                if !$0 { call.errorMessage = nil; memo.errorMessage = nil }
+            })) { Button("OK") { call.errorMessage = nil; memo.errorMessage = nil } }
+            message: { Text(call.errorMessage ?? memo.errorMessage ?? "") }
     }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Text(store.displayDate.formatted(.dateTime.month(.abbreviated).day()))
-                .font(JournalStyle.heading()).tracking(-1.5).lineLimit(1)
-                .accessibilityIdentifier("home-date").accessibilityAddTraits(.isHeader)
-            Spacer()
-            CircleIconButton(symbol: "gearshape", label: "Settings", size: 42) { showingSettings = true }
-                .accessibilityIdentifier("home.settings").disabled(call.isBusy)
-            Button { showingQuestions = true } label: {
-                Image(systemName: "questionmark.bubble").font(.system(size: 20)).frame(width: 42, height: 42)
-                    .background(JournalStyle.field, in: Circle())
-            }.buttonStyle(.plain).accessibilityLabel("Question Master").accessibilityIdentifier("home.questions")
-                .disabled(call.isBusy)
-        }.padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 18)
+    private func receiveAward() {
+        guard let award = store.reflections.latestAward, award.ownerID == store.me.id else { return }
+        pendingReward = award
     }
-    private func captureButton(_ symbol: String, label: String, kind: MediaKind) -> some View {
-        Button { capture = HomeCapture(kind: kind) } label: {
-            Image(systemName: symbol).font(.system(size: 17)).frame(width: 42, height: 42)
-                .background(JournalStyle.background, in: Circle())
-                .overlay(Circle().stroke(JournalStyle.line, lineWidth: 0.7))
-                .shadow(color: .black.opacity(0.08), radius: 7, y: 3)
-        }.buttonStyle(.plain).disabled(call.isBusy || store.isCapturingMedia)
-            .accessibilityLabel(label).accessibilityIdentifier("home.capture.\(kind == .audio ? "audio" : "video")")
+    private func presentRewardIfReady() {
+        guard visible, !busy, sheet == nil, let award = pendingReward else { return }
+        pendingReward = nil; store.reflections.acknowledge(award)
+        if selectedQuestion?.id == award.questionID { selectedQuestion = nil }
+        sheet = .reward(award)
     }
 }
 
-private struct HomeCapture: Identifiable {
-    let kind: MediaKind
-    var id: String { kind.rawValue }
+private enum HomeOracleSheet: Identifiable {
+    case questions, text(ReflectionQuestion), camera(ReflectionQuestion?), reward(ReflectionAward)
+    var id: String {
+        switch self {
+        case .questions: "questions"
+        case .text(let question): "text-\(question.id)"
+        case .camera: "camera"
+        case .reward(let award): "reward-\(award.id)"
+        }
+    }
 }
 
 private struct HomePostPage: View {

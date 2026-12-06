@@ -63,7 +63,7 @@ struct OracleDrawer: View {
         @Bindable var model = model
         return ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                OracleOrb(size: 150, active: false).frame(maxWidth: .infinity).padding(.vertical, 18)
+                Text("Who are you looking for?").font(JournalStyle.heading(33)).tracking(-0.7).padding(.top, 10)
                 voiceControl
                 VStack(alignment: .leading, spacing: 10) {
                     TextField("I'd love to meet someone who…", text: $model.prompt, axis: .vertical)
@@ -74,30 +74,23 @@ struct OracleDrawer: View {
                         .overlay(RoundedRectangle(cornerRadius: 22).stroke(JournalStyle.line, lineWidth: 0.7))
                         .accessibilityIdentifier("discovery.prompt")
                 }
-                if !model.oracleTranscript.isEmpty {
-                    DisclosureGroup("Original voice transcript") {
-                        Text(model.oracleTranscript).font(.footnote).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
-                    }.font(.footnote).tint(.secondary)
-                }
                 filterControls
                 if let error = model.persistenceError {
                     Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red)
                 }
                 Button {
                     queryFocused = false
-                    if model.oracleStage == .review {
-                        if model.submitOracleQuery() { feedback += 1 }
-                    } else { model.reviewOracleQuery() }
+                    model.reviewOracleQuery()
+                    if model.submitOracleQuery() { feedback += 1 }
                 } label: {
                     HStack {
-                        Text(model.oracleStage == .review ? "Find my people" : "Review query")
+                        Text("Find people")
                         Spacer()
                         Image(systemName: "arrow.right")
                     }.padding(.horizontal, 6)
                 }.buttonStyle(DiscoveryPrimaryButton())
                     .disabled(model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || voice.isBusy)
-                    .accessibilityIdentifier(model.oracleStage == .review ? "oracle.submit" : "oracle.review")
+                    .accessibilityIdentifier("oracle.submit")
             }.padding(22).padding(.bottom, 20)
         }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("oracle.compose")
@@ -277,8 +270,7 @@ struct OracleOrb: View {
     var size: CGFloat = 180
     var active = true
     var body: some View {
-        CrystalDropView(phase: active ? .thinking : .idle)
-            .frame(width: size * 1.35, height: size * 1.35)
+        OracleVoiceOrb(activity: active ? 0.15 : 0, active: active)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

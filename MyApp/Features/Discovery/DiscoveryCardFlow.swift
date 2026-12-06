@@ -48,6 +48,7 @@ struct DiscoveryCardFlow: View {
                 .task(id: entry.isReady) {
                     if entry.revealed {
                         revealed = true
+                        store.acceptDiscoveredFriend(person.id)
                         if !countedViewing { countedViewing = true; model.recordViewing(entryID) }
                         return
                     }
@@ -94,6 +95,7 @@ struct DiscoveryCardFlow: View {
         WrappedDiscoveryCard(person: person, name: store.me.name.components(separatedBy: " ").first ?? "friend",
                              interactive: interactive) {
             model.reveal(entryID)
+            store.acceptDiscoveredFriend(person.id)
             countedViewing = true
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.9)) {
                 revealed = true
@@ -152,7 +154,7 @@ struct DiscoveryCardFlow: View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 16) {
                 DiscoveryProfileCard(person: person, onMessage: onMessage)
-                    .frame(minHeight: height).modifier(DiscoveryCardTilt())
+                    .modifier(DiscoveryCardTilt())
                     .scrollTransition(.interactive, axis: .vertical) { [reduceMotion] content, phase in
                         content.scaleEffect(phase.isIdentity || reduceMotion ? 1 : 0.94)
                             .opacity(phase.isIdentity ? 1 : 0.65)
@@ -168,7 +170,7 @@ struct DiscoveryCardFlow: View {
                     .accessibilityElement(children: .contain).accessibilityIdentifier("discovery.deck.activity")
             }.padding(.horizontal, 20)
         }
-        .contentMargins(.vertical, 42, for: .scrollContent)
+        .contentMargins(.vertical, 24, for: .scrollContent)
         .scrollIndicators(.hidden).accessibilityIdentifier("discovery.card.scroll")
     }
 
@@ -178,55 +180,18 @@ struct DiscoveryProfileCard: View {
     let person: Person
     var onMessage: (Person) -> Void = { _ in }
     @Environment(AppStore.self) private var store
-    private var latestSource: JournalPhoto? { store.photos(for: person.id).last }
-
+    @State private var seconds = 0.0
+    private var recordings: [JournalPhoto] { store.photos(for: person.id).filter { $0.kind != .photo } }
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            ProfileIdentityHeader(person: person)
-            Text("A new story starts with a hello. Read a little, find a shared moment, and make room for a conversation.")
-                .font(.subheadline).lineSpacing(4).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                Button { onMessage(person) } label: {
-                    Label("Message", systemImage: "bubble.left").frame(maxWidth: .infinity)
-                }.buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.profile.message")
-                NavigationLink {
-                    ProfileView(personID: person.id, suppliedPerson: person)
-                        .navigationBarTitleDisplayMode(.inline)
-                } label: {
-                    Label("Profile", systemImage: "person.crop.circle").frame(maxWidth: .infinity)
-                }.buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.profile.open")
-            }.font(.system(size: 14, weight: .medium))
-            if let source = latestSource {
-                NavigationLink {
-                    SourceRecordingView(reference: SourceReference(postID: source.id))
-                } label: {
-                    HStack(spacing: 12) {
-                        MediaThumbnail(photo: source).frame(width: 62, height: 70).clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(source.isReflection ? "A recent reflection" : "A recent moment")
-                                .font(.subheadline.weight(.semibold))
-                            Text(source.date.formatted(date: .abbreviated, time: .omitted))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "play.circle").font(.system(size: 24, weight: .light))
-                    }.padding(13).background(JournalStyle.field, in: RoundedRectangle(cornerRadius: 20))
-                }.buttonStyle(.plain).accessibilityIdentifier("discovery.profile.source")
+        OracleProfileCard(person: person, recordings: recordings, recordedSeconds: seconds, inset: 0)
+            .accessibilityIdentifier("discovery.profile")
+            .task(id: person.id) {
+                var total = 0.0
+                for recording in recordings {
+                    if let url = MediaLibrary.shared.url(for: recording.filename),
+                       let duration = await RecordingDurationCache.shared.duration(url) { total += duration }
+                }
+                if !Task.isCancelled { seconds = total }
             }
-            NavigationLink {
-                JournalBookView(personID: person.id, suppliedPerson: person)
-            } label: { CartoonBookCover(person: person) }
-                .buttonStyle(.plain).accessibilityLabel("Open the book of \(person.name)")
-                .accessibilityIdentifier("discovery.profile.book")
-            Text("Keep scrolling for a little inspiration for your first plan.")
-                .font(.caption).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity).multilineTextAlignment(.center)
-        }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(.primary)
-            .background(JournalStyle.surface, in: RoundedRectangle(cornerRadius: 26))
-            .overlay(RoundedRectangle(cornerRadius: 26).stroke(JournalStyle.line, lineWidth: 0.7))
-            .shadow(color: .black.opacity(0.06), radius: 18, y: 8)
     }
 }

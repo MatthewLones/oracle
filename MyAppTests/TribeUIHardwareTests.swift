@@ -1,3 +1,4 @@
+import AVFoundation
 import MapKit
 import SwiftUI
 import UIKit
@@ -39,7 +40,8 @@ import XCTest
         let parent = UIViewController()
         testWindow.rootViewController = parent
         testWindow.makeKeyAndVisible()
-        let host = UIHostingController(rootView: content)
+        let phase: ScenePhase = scene.activationState == .foregroundActive ? .active : .inactive
+        let host = UIHostingController(rootView: content.environment(\.scenePhase, phase))
         parent.addChild(host); parent.view.addSubview(host.view)
         host.view.frame = parent.view.bounds; host.didMove(toParent: parent)
         defer {
@@ -198,7 +200,11 @@ import XCTest
             let shutter = try XCTUnwrap(subviews(CaptureShutter.ShutterControl.self, in: view)
                 .first { $0.accessibilityIdentifier == "camera-shutter" })
             for _ in 0..<60 where !shutter.admitsTouches { try await Task.sleep(for: .milliseconds(100)) }
-            XCTAssertTrue(shutter.admitsTouches)
+            guard shutter.admitsTouches else {
+                capture(view, name: "Oracle phone camera readiness")
+                XCTFail("Camera shutter unavailable. App: \(UIApplication.shared.applicationState.rawValue), scene: \(view.window?.windowScene?.activationState.rawValue ?? -99), camera permission: \(AVCaptureDevice.authorizationStatus(for: .video).rawValue), microphone permission: \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue), camera disabled: \(shutter.accessibilityTraits.contains(.notEnabled))")
+                return
+            }
             XCTAssertTrue(shutter.accessibilityActivate())
             for _ in 0..<30 where !shutter.recording { try await Task.sleep(for: .milliseconds(100)) }
             XCTAssertTrue(shutter.recording)
@@ -213,6 +219,51 @@ import XCTest
         }
     }
 
+
+    func testOracleMemoSavesQuestionAudioAndAwardsOnceUsingIsolatedJournal() async throws {
+        let store = isolatedStore()
+        let originalIDs = Set(store.state.seed.photos.map(\.id))
+        let recorder = OracleMemoRecorder()
+        defer {
+            recorder.finish()
+            for post in store.state.seed.photos where !originalIDs.contains(post.id) {
+                if let url = MediaLibrary.shared.url(for: post.filename) { try? FileManager.default.removeItem(at: url) }
+            }
+        }
+        let question = try XCTUnwrap(QuestionMasterLibrary.question("small-moment"))
+        recorder.toggle(store: store, question: question)
+        for _ in 0..<50 where !recorder.audio.isRecording { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(recorder.audio.isRecording, recorder.errorMessage ?? "Microphone must start.")
+        try await Task.sleep(for: .milliseconds(1300))
+        recorder.finish(); recorder.finish()
+        XCTAssertFalse(recorder.isBusy)
+        XCTAssertFalse(store.isCapturingMedia)
+        XCTAssertNil(recorder.errorMessage)
+        let added = store.state.seed.photos.filter { !originalIDs.contains($0.id) }
+        XCTAssertEqual(added.count, 1)
+        let post = try XCTUnwrap(added.first)
+        XCTAssertEqual(post.kind, .audio)
+        XCTAssertEqual(store.postContext(for: post.id)?.questionID, question.id)
+        XCTAssertEqual(store.reflections.snapshot(for: store.me.id).awards.count, 1)
+        let url = try XCTUnwrap(MediaLibrary.shared.url(for: post.filename))
+        let duration = try await AVURLAsset(url: url).load(.duration).seconds
+        XCTAssertGreaterThan(duration, 1)
+    }
+
+    func testOracleQuestionRewardAndRevealedProfileRenderOnPhone() async throws {
+        let store = isolatedStore()
+        try await render(OracleQuestionList(onSelect: { _ in }).environment(store), name: "Oracle phone questions") { view in
+            XCTAssertFalse(subviews(UIScrollView.self, in: view).isEmpty)
+        }
+        let award = try XCTUnwrap(store.reflections.complete(ownerID: store.me.id, questionID: "small-moment", answerID: "phone-demo", text: "A quiet walk with a good friend."))
+        try await render(ReflectionRewardSheet(award: award).environment(store), name: "Oracle phone reflection reward") { view in
+            XCTAssertGreaterThan(view.bounds.width, 300)
+        }
+        let friend = try XCTUnwrap(store.friends.first)
+        try await render(NavigationStack { DiscoveryProfileCard(person: friend) }.environment(store), name: "Oracle phone revealed profile card") { view in
+            XCTAssertGreaterThan(view.bounds.width, 300)
+        }
+    }
 
     func testOracleDuplexAudioAndCallSaveUsingIsolatedProviderAndJournal() async throws {
         let id = "oracle-hardware-check-\(UUID().uuidString)"

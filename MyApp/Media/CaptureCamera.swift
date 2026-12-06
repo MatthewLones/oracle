@@ -70,7 +70,7 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
         ready = false
         error = nil
         guard AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position) != nil else {
-            error = "The camera isn't available here. Choose Library or Note."
+            error = "The camera isn't available on this device."
             return
         }
         let cameraAllowed = await Self.permission(for: .video)

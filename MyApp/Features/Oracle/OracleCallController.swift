@@ -12,6 +12,7 @@ final class OracleCallController {
     private(set) var fragments: [OracleTranscriptFragment] = []
     var errorMessage: String?
     private(set) var diagnosticCode: String?
+    private(set) var lastSavedRecordingID: String?
     var isBusy: Bool { phase != .idle }
     var activity: Double { max(microphoneLevel, assistantLevel) }
 
@@ -37,12 +38,12 @@ final class OracleCallController {
 
     init(endpoint: OracleBackendEndpoint? = nil) { injectedEndpoint = endpoint }
 
-    func toggle(store: AppStore) {
-        if phase == .idle { start(store: store) }
+    func toggle(store: AppStore, question: ReflectionQuestion? = nil) {
+        if phase == .idle { start(store: store, question: question) }
         else if phase != .saving { end() }
     }
 
-    private func start(store: AppStore) {
+    private func start(store: AppStore, question: ReflectionQuestion?) {
         guard phase == .idle, !store.isCapturingMedia else { return }
         phase = .connecting; errorMessage = nil; fragments = []
         diagnosticCode = nil
@@ -76,14 +77,17 @@ final class OracleCallController {
                 guard generation == requestID, !Task.isCancelled else { return }
                 guard allowed else { throw OracleCallError.message("Allow microphone access in Settings to start a call.") }
                 manifest = OracleCallManifest(id: UUID().uuidString, ownerID: accountID, date: Date(), preferences: preferences)
+                manifest?.questionID = question?.id; manifest?.questionText = question?.text
                 var request = URLRequest(url: endpoint.socket)
                 request.setValue("Bearer \(endpoint.token)", forHTTPHeaderField: "Authorization")
                 let connection = session.webSocketTask(with: request)
                 connection.maximumMessageSize = 1024 * 1024
                 socket = connection; connection.resume()
                 receiver = Task { await receive(connection, requestID: requestID) }
-                try await send(["type": "oracle.start", "voice": preferences.voice, "accent": preferences.accent,
-                                "speakingStyle": preferences.speakingStyle], over: connection)
+                var settings: [String: Any] = ["type": "oracle.start", "voice": preferences.voice, "accent": preferences.accent,
+                                               "speakingStyle": preferences.speakingStyle]
+                if let question { settings["question"] = question.text }
+                try await send(settings, over: connection)
                 timeout = Task {
                     try? await Task.sleep(for: .seconds(28))
                     if !Task.isCancelled, generation == requestID, phase == .connecting {
@@ -233,6 +237,7 @@ final class OracleCallController {
                     guard store.saveOracleCall(filename: result.filename, manifest: manifest, duration: result.duration) else {
                         throw OracleCallError.message("The call is kept on this iPhone and will be added to your profile when saving is available.")
                     }
+                    lastSavedRecordingID = "oracle-call-\(manifest.id)"
                     manifest.completed = true
                     try OracleCallArchive.checkpoint(manifest, in: folder)
                     for name in ["microphone.caf", "assistant.caf"] { try? FileManager.default.removeItem(at: folder.appending(path: name)) }

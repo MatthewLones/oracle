@@ -12,6 +12,7 @@ final class AppStore {
     var isCapturingMedia = false
     var displayDate = Date()
     let tribes: FriendCircles
+    let reflections: ReflectionJournal
 
     @ObservationIgnored private let persistenceURL: URL
     @ObservationIgnored private var hasAppliedLaunchArguments = false
@@ -20,6 +21,7 @@ final class AppStore {
 
     init(persistenceURL: URL? = nil, seed: SeedData? = nil) {
         self.persistenceURL = persistenceURL ?? Self.defaultPersistenceURL
+        reflections = ReflectionJournal(directory: self.persistenceURL.deletingLastPathComponent().appending(path: "OracleReflections"))
         tribes = FriendCircles(persistenceURL: persistenceURL == nil && seed == nil ? FriendCircles.defaultPersistenceURL : nil)
         let decoder = Self.decoder()
         let initialSeed = seed ?? Self.loadSeed()
@@ -130,7 +132,11 @@ final class AppStore {
            existing.ownerID != me.id { return false }
         let draft = PublicationDraft(id: id, items: [media], purpose: purpose,
                                      questionID: questionID, questionText: questionText)
-        return publish(draft: draft, options: PublicationOptions(purpose: purpose, includeInBook: false))
+        let saved = publish(draft: draft, options: PublicationOptions(purpose: purpose, includeInBook: false))
+        if saved, let questionID {
+            reflections.complete(ownerID: me.id, questionID: questionID, answerID: "publication-\(id)-0")
+        }
+        return saved
     }
     func weeks(for personID: String) -> [WeekGroup] {
         let grouped = Dictionary(grouping: photos(for: personID)) { JournalCalendar.weekStart(for: $0.date) }
@@ -237,6 +243,12 @@ final class AppStore {
         if state.requestedPersonIDs.contains(personID) { state.requestedPersonIDs.remove(personID) }
         else { state.requestedPersonIDs.insert(personID) }
     }
+    func acceptDiscoveredFriend(_ personID: String) {
+        guard personID != me.id, person(personID) != nil, !state.seed.friendIDs.contains(personID) else { return }
+        var candidate = state
+        candidate.seed.friendIDs.insert(personID); candidate.requestedPersonIDs.remove(personID)
+        if commitState(candidate) { tribes.reconcile(friendIDs: friends.map(\.id)) }
+    }
     func messages(with personID: String) -> [ChatMessage] {
         state.seed.messages.filter {
             ($0.senderID == me.id && $0.recipientID == personID)
@@ -339,6 +351,7 @@ final class AppStore {
         if arguments.contains("--reset-demo") {
             state = LocalState(seed: Self.loadSeed())
             NoteDraftStore.resetAll()
+            reflections.resetPreview()
         }
         if arguments.contains("--snapshot") {
             usesSnapshotDate = true
