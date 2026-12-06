@@ -18,6 +18,7 @@ struct SettingsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     profileCard
+                    OracleVoicePreferencesView(personID: store.me.id)
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Make yourself at home").font(.headline)
                         Picker("Appearance", selection: $appearance) {

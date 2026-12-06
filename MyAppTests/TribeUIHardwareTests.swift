@@ -213,4 +213,46 @@ import XCTest
         }
     }
 
+
+    func testOracleDuplexAudioAndCallSaveUsingIsolatedProviderAndJournal() async throws {
+        let id = "oracle-hardware-check-\(UUID().uuidString)"
+        let person = Person(id: id, name: "Audio check", username: "audio-check", avatar: "", homebase: "")
+        let seed = SeedData(currentUserID: id, people: [person], photos: [], messages: [], friendIDs: [])
+        let persistence = FileManager.default.temporaryDirectory.appending(path: id).appending(path: "state.json")
+        let store = AppStore(persistenceURL: persistence, seed: seed)
+        let host = try XCTUnwrap(OracleBackendEndpoint.current().health.host)
+        let endpoint = OracleBackendEndpoint(health: URL(string: "http://\(host):8788/health")!,
+            socket: URL(string: "ws://\(host):8788/live")!, token: "oracle-hardware-test-only-no-real-credentials")
+        let controller = OracleCallController(endpoint: endpoint)
+        defer {
+            controller.end()
+            try? FileManager.default.removeItem(at: persistence.deletingLastPathComponent())
+            if let folders = try? FileManager.default.contentsOfDirectory(at: OracleCallArchive.root, includingPropertiesForKeys: nil) {
+                for folder in folders {
+                    if let data = try? Data(contentsOf: folder.appending(path: "call.json")),
+                       let manifest = try? AppStore.decoder().decode(OracleCallManifest.self, from: data), manifest.ownerID == id {
+                        try? FileManager.default.removeItem(at: folder)
+                    }
+                }
+            }
+        }
+        controller.toggle(store: store)
+        for _ in 0..<260 where controller.phase == .connecting { try await Task.sleep(for: .milliseconds(100)) }
+        guard controller.phase == .active else {
+            XCTFail("\(controller.errorMessage ?? "Audio must connect.") \(controller.diagnosticCode ?? "")")
+            return
+        }
+        var peak = 0.0
+        for _ in 0..<30 { try await Task.sleep(for: .milliseconds(100)); peak = max(peak, controller.assistantLevel) }
+        XCTAssertGreaterThan(peak, 0.01, "The orb meter must use actual rendered speaker audio.")
+        controller.end()
+        for _ in 0..<100 where controller.phase != .idle { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertNil(controller.errorMessage)
+        let post = try XCTUnwrap(store.state.seed.photos.first)
+        XCTAssertEqual(post.ownerID, id)
+        XCTAssertGreaterThan(post.oracleCall?.duration ?? 0, 1)
+        XCTAssertEqual(post.oracleCall?.transcript.last?.text, "Local audio check.")
+        XCTAssertFalse(store.isCapturingMedia)
+    }
+
 }

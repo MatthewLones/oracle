@@ -344,6 +344,7 @@ final class AppStore {
             usesSnapshotDate = true
             displayDate = ISO8601DateFormatter().date(from: "2026-12-03T17:00:00Z") ?? Date()
         }
+        OracleCallPreview.install(in: self)
         #endif
         if arguments.contains("--dark") { UserDefaults.standard.set("dark", forKey: "appearance") }
         if arguments.contains("--light") { UserDefaults.standard.set("light", forKey: "appearance") }

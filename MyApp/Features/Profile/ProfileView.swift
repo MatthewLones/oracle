@@ -8,16 +8,17 @@ struct ProfileView: View {
     @State private var settings = false
     @State private var captureDate: ProfileCaptureDate?
     @State private var selectedRecording: JournalPhoto?
+    @State private var showingStatistics = false
+    @State private var recordedSeconds = 0.0
     private var person: Person { store.person(personID) ?? suppliedPerson ?? store.me }
     private var isMe: Bool { personID == store.me.id }
+    private var recordings: [JournalPhoto] { store.photos(for: personID).filter { $0.kind != .photo } }
 
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    identity.padding(.top, 23)
-                    contacts
-                    actions.padding(.bottom, 5)
+                    profileCard.padding(.top, 18)
                     ForEach(store.recordingDays(for: personID)) { day in
                         dayRow(day, tileWidth: max(72, (geometry.size.width - 40) / 4.15))
                     }
@@ -28,19 +29,70 @@ struct ProfileView: View {
         .sheet(isPresented: $settings) { SettingsSheet().journalSheet() }
         .sheet(item: $captureDate) { selection in AddMediaSheet(date: selection.date).journalSheet() }
         .sheet(item: $selectedRecording) { recording in
-            NavigationStack {
-                InlineJournalMedia(photo: recording).background(JournalStyle.background)
-                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { selectedRecording = nil } } }
-            }.journalSheet()
+            if recording.oracleCall != nil { OracleCallDetailView(recording: recording) }
+            else {
+                NavigationStack {
+                    InlineJournalMedia(photo: recording).background(JournalStyle.background)
+                        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { selectedRecording = nil } } }
+                }.journalSheet()
+            }
         }
+        .task(id: recordings.map(\.id).joined(separator: "|")) {
+            var total = 0.0
+            for recording in recordings {
+                guard !Task.isCancelled else { return }
+                if let duration = recording.oracleCall?.duration { total += duration }
+                else if let url = MediaLibrary.shared.url(for: recording.filename),
+                        let duration = await RecordingDurationCache.shared.duration(url) { total += duration }
+            }
+            if !Task.isCancelled { recordedSeconds = total }
+        }
+    }
+    private var profileCard: some View {
+        ZStack {
+            VStack(alignment: .leading, spacing: 20) {
+                identity
+                contacts
+                actions
+            }.rotation3DEffect(.degrees(showingStatistics ? 180 : 0), axis: (x: 0, y: 1, z: 0))
+                .opacity(showingStatistics ? 0 : 1).accessibilityHidden(showingStatistics)
+                .allowsHitTesting(!showingStatistics)
+            VStack(spacing: 22) {
+                statistic("Total recordings", value: String(recordings.count), identifier: "count")
+                statistic("Minutes recorded", value: (recordedSeconds / 60).formatted(.number.precision(.fractionLength(0...1))), identifier: "minutes")
+                statistic("Recording streak", value: String(ProfileRecordingStatistics.streak(for: recordings, now: store.displayDate)), identifier: "streak")
+            }.padding(.horizontal, 24)
+                .rotation3DEffect(.degrees(showingStatistics ? 0 : -180), axis: (x: 0, y: 1, z: 0))
+                .opacity(showingStatistics ? 1 : 0).accessibilityHidden(!showingStatistics)
+                .allowsHitTesting(showingStatistics)
+        }.padding(.vertical, 22).frame(maxWidth: .infinity, minHeight: 255)
+            .background(.white, in: RoundedRectangle(cornerRadius: 28))
+            .contentShape(RoundedRectangle(cornerRadius: 28))
+            .shadow(color: .black.opacity(0.09), radius: 16, x: 0, y: 7)
+            .padding(.horizontal, 16)
+            .onTapGesture { flipCard() }
+            .accessibilityElement(children: .contain).accessibilityIdentifier("profile.card")
+            .accessibilityValue(showingStatistics ? "Statistics" : "Profile")
+            .accessibilityAction(named: showingStatistics ? "Show profile" : "Show statistics") { flipCard() }
+    }
+    private func statistic(_ title: String, value: String, identifier: String) -> some View {
+        HStack {
+            Text(title).font(.system(size: 15)).foregroundStyle(.gray)
+            Spacer()
+            Text(value).font(JournalStyle.heading(34)).foregroundStyle(.black)
+                .accessibilityIdentifier("profile.statistics.\(identifier)")
+        }
+    }
+    private func flipCard() {
+        withAnimation(.spring(duration: 0.5, bounce: 0.08)) { showingStatistics.toggle() }
     }
     private var identity: some View {
         HStack(alignment: .center, spacing: 18) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(person.username).font(JournalStyle.heading(43)).tracking(-1.3)
+                Text(person.username).font(JournalStyle.heading(43)).tracking(-1.3).foregroundStyle(.black)
                     .lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("profile.username")
-                Text(person.name).font(.system(size: 14)).foregroundStyle(.secondary)
+                Text(person.name).font(.system(size: 14)).foregroundStyle(.gray)
             }
             Spacer(minLength: 0)
             ProfilePhotoAvatar(person: person, size: 64)
@@ -57,7 +109,7 @@ struct ProfileView: View {
         let label = HStack(spacing: 7) {
             Image(systemName: symbol).font(.system(size: 16)).frame(width: 18)
             Text(value ?? title).font(.system(size: 15)).lineLimit(1)
-        }.frame(minHeight: 20).foregroundStyle(value == nil ? Color.secondary : Color.primary)
+        }.frame(minHeight: 20).foregroundStyle(value == nil ? Color.gray : Color.black)
         return Group {
             if let url { Link(destination: url) { label }.accessibilityLabel("\(title): \(value ?? "")") }
             else { label }
@@ -78,12 +130,12 @@ struct ProfileView: View {
             ShareLink(item: profileURL(for: person)) {
                 Text("Share Profile").font(.system(size: 15, weight: .semibold))
                     .frame(width: 184, height: 38)
-                    .overlay(Capsule().stroke(.primary, lineWidth: 1)).contentShape(Capsule())
+                    .foregroundStyle(.black).overlay(Capsule().stroke(.black, lineWidth: 1)).contentShape(Capsule())
             }.buttonStyle(.plain).accessibilityIdentifier("profile.share")
             if isMe {
                 Button { settings = true } label: {
                     Image(systemName: "gearshape").font(.system(size: 21)).frame(width: 64, height: 38)
-                        .overlay(Capsule().stroke(.primary, lineWidth: 1)).contentShape(Capsule())
+                        .foregroundStyle(.black).overlay(Capsule().stroke(.black, lineWidth: 1)).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("Settings").accessibilityIdentifier("settings")
             }
         }.frame(maxWidth: .infinity).padding(.horizontal, 20)
@@ -155,7 +207,8 @@ private struct ProfileRecordingTile: View {
         GeometryReader { geometry in
           ZStack(alignment: .bottom) {
             if recording.kind == .audio {
-                JournalStyle.field
+                if recording.oracleCall != nil { Color.mint.opacity(0.13) }
+                else { JournalStyle.field }
                 AudioWaveform(samples: samples).padding(.horizontal, 9).padding(.bottom, 20).padding(.top, 15)
             } else {
                 MediaThumbnail(photo: recording, showsPlaySymbol: false)
@@ -167,11 +220,18 @@ private struct ProfileRecordingTile: View {
                 .padding(.bottom, 7).frame(maxWidth: .infinity)
                 .accessibilityIdentifier("profile.duration.\(recording.id)")
           }.frame(width: geometry.size.width, height: geometry.size.height).clipped()
+              .overlay(alignment: .topLeading) {
+                  if recording.oracleCall != nil {
+                      Label("Oracle", systemImage: "phone.bubble").font(.system(size: 9, weight: .semibold))
+                          .padding(.horizontal, 6).padding(.vertical, 4)
+                          .background(JournalStyle.background, in: Capsule()).padding(5)
+                  }
+              }
         }
         .task(id: recording.filename) {
             guard let url = MediaLibrary.shared.url(for: recording.filename) else { return }
-            if let seconds = try? await AVURLAsset(url: url).load(.duration).seconds,
-               seconds.isFinite, seconds >= 0, !Task.isCancelled { duration = seconds }
+            if let seconds = recording.oracleCall?.duration { duration = seconds }
+            else if let seconds = await RecordingDurationCache.shared.duration(url), !Task.isCancelled { duration = seconds }
             if recording.kind == .audio {
                 let waveform = await Task.detached(priority: .utility) { CaptureAudio.waveformSamples(url) }.value
                 if !Task.isCancelled { samples = waveform }

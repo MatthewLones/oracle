@@ -5,6 +5,11 @@
     <key>MBXAccessToken</key>
     <string>$(MAPBOX_ACCESS_TOKEN)</string>
     <key>CFBundleDisplayName</key><string>Oracle</string>
+    <key>OracleBackendHost</key><string>$(ORACLE_BACKEND_HOST)</string>
+    <key>OracleBackendPort</key><string>$(ORACLE_BACKEND_PORT)</string>
+    <key>OracleDeviceToken</key><string>$(ORACLE_DEVICE_TOKEN)</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Connect to Oracle’s voice service on your Mac.</string>
+    <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
     <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

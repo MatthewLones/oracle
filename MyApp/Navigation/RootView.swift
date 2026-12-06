@@ -50,7 +50,8 @@ private struct AccountRootView: View {
                 // Hide the system bar from each tab so switching tabs cannot reveal it above AppTabBar.
                 Tab("Home", systemImage: "house", value: AppTab.home) {
                     NavigationStack {
-                        HomeView(model: discovery, onMessage: openConversation).toolbar(.hidden, for: .navigationBar)
+                        HomeView(model: discovery, onMessage: openConversation, onSaved: { selected = .profile })
+                            .toolbar(.hidden, for: .navigationBar)
                     }.toolbarVisibility(.hidden, for: .tabBar)
                 }
                 Tab("Discover", systemImage: "person.2", value: AppTab.friends) {
@@ -123,6 +124,7 @@ private struct AccountRootView: View {
 }
 
 private struct AppTabBar: View {
+    @Environment(AppStore.self) private var store
     @Binding var selection: AppTab
     var addMedia: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -145,6 +147,7 @@ private struct AppTabBar: View {
                         .frame(maxWidth: .infinity).frame(height: 49)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(tab.rawValue)
+                    .disabled(tab == .capture && store.isCapturingMedia)
                     .accessibilityIdentifier(tab == .capture ? "tab.capture" : tab == .friends ? "tab.friends" : "tab.\(tab.rawValue.lowercased())")
                     .accessibilityAddTraits(selection == tab ? .isSelected : [])
             }

@@ -9,10 +9,24 @@ final class CaptureAudioSession: @unchecked Sendable {
     private var leases: [UUID: Bool] = [:]
     private var recordingCategory: Bool?
 
-    func acquire(recording: Bool) async throws -> UUID {
+    func acquire(recording: Bool, voiceCall: Bool = false) async throws -> UUID {
         try await withCheckedThrowingContinuation { continuation in
             queue.async {
-                do { continuation.resume(returning: try self.addLease(recording: recording)) }
+                do {
+                    let lease = try self.addLease(recording: recording)
+                    if voiceCall {
+                        do { try AVAudioSession.sharedInstance().setMode(.voiceChat) }
+                        catch {
+                            self.leases.removeValue(forKey: lease)
+                            if self.leases.isEmpty {
+                                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                                self.recordingCategory = nil
+                            }
+                            throw error
+                        }
+                    }
+                    continuation.resume(returning: lease)
+                }
                 catch { continuation.resume(throwing: error) }
             }
         }

@@ -33,6 +33,7 @@ struct JournalPhoto: Codable, Identifiable, Hashable {
     var location: String
     var kind: MediaKind = .photo
     var isReflection = false
+    var oracleCall: OracleCallMetadata? = nil
 }
 
 struct JournalComment: Codable, Identifiable, Hashable {
@@ -154,6 +155,7 @@ extension JournalPhoto {
         location = try values.decodeIfPresent(String.self, forKey: .location) ?? ""
         kind = try values.decodeIfPresent(MediaKind.self, forKey: .kind) ?? .photo
         isReflection = try values.decodeIfPresent(Bool.self, forKey: .isReflection) ?? false
+        oracleCall = try? values.decodeIfPresent(OracleCallMetadata.self, forKey: .oracleCall)
     }
 }
 

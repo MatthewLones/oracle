@@ -6,6 +6,8 @@ xcuserdata/
 *.xcresult
 .swiftpm/
 __pycache__/
+/Backend/node_modules/
+/Backend/.env.pending
 
 # Local build products and signing credentials
 .build/

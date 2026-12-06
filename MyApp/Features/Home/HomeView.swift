@@ -4,56 +4,100 @@ import UIKit
 struct HomeView: View {
     var model = DiscoveryModel()
     var onMessage: (Person) -> Void = { _ in }
+    var onSaved: () -> Void = {}
     @Environment(AppStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @State private var call = OracleCallController()
+    @State private var showingSettings = false
+    @State private var showingQuestions = false
+    @State private var capture: HomeCapture?
     @State private var visible = false
-    @State private var entering = false
-    @State private var showingOracle = false
-    @State private var activationFeedback = 0
-    @State private var openingTask: Task<Void, Never>?
-    @State private var pendingMessage: Person?
 
     var body: some View {
-        GeometryReader { geometry in
-            let diameter = max(1, min(292, geometry.size.width - 48, geometry.size.height - 48))
-            Button { enterOracle() } label: {
-                CrystalDropView(phase: entering ? .entering : .thinking,
-                               visible: visible && scenePhase == .active && !showingOracle)
-                    .frame(width: diameter, height: diameter)
-                    .scaleEffect(entering && !reduceMotion ? 4.8 : 1)
-                    .opacity(entering ? 0 : 1)
-                    .blur(radius: entering && !reduceMotion ? 12 : 0)
-                    .animation(reduceMotion ? .easeOut(duration: 0.15) : .timingCurve(0.25, 0.05, 0.35, 1, duration: 0.58), value: entering)
-                    .contentShape(Circle())
-            }.buttonStyle(.plain).accessibilityLabel("Open Oracle")
-                .accessibilityIdentifier("discovery.start")
-                .accessibilityValue(entering ? "Entering" : "Thinking")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }.background(JournalStyle.background).clipped()
-            .onAppear { visible = true }
-            .onDisappear { visible = false; openingTask?.cancel(); entering = false }
-            .sheet(isPresented: $showingOracle, onDismiss: {
-                entering = false
-                model.replenishDemoConnections()
-                if let person = pendingMessage { pendingMessage = nil; onMessage(person) }
-            }) {
-                OracleDrawer(model: model) { person in pendingMessage = person; showingOracle = false }.journalSheet()
+        VStack(spacing: 0) {
+            header
+            GeometryReader { geometry in
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            let diameter = min(292.0, geometry.size.width - 48)
+                            ZStack(alignment: .top) {
+                                Button { call.toggle(store: store) } label: {
+                                    OracleVoiceOrb(activity: call.activity, active: visible)
+                                        .frame(width: diameter, height: diameter).contentShape(Circle())
+                                }.buttonStyle(.plain).disabled(call.phase == .saving)
+                                    .accessibilityLabel(call.isBusy ? "End Oracle call" : "Call Oracle")
+                                    .accessibilityIdentifier("oracle.call")
+                                    .accessibilityValue(call.phase == .active ? "Connected" : call.phase == .connecting ? "Connecting" : "Idle")
+                                HStack {
+                                    captureButton("video", label: "Record video", kind: .video)
+                                    Spacer()
+                                    captureButton("waveform", label: "Record audio", kind: .audio)
+                                }.frame(width: diameter - 10).offset(y: 4)
+                            }
+                            Group {
+                                if call.phase == .connecting || call.phase == .saving { ProgressView().controlSize(.small) }
+                                else if call.phase == .active { Circle().fill(.red).frame(width: 6, height: 6) }
+                                else { Color.clear.frame(width: 6, height: 6) }
+                            }.frame(height: 14)
+                            if !call.fragments.isEmpty {
+                                OracleTranscriptView(fragments: call.fragments)
+                                Color.clear.frame(height: 1).id("transcript-bottom")
+                            }
+                        }.frame(maxWidth: .infinity, minHeight: call.fragments.isEmpty ? geometry.size.height : nil,
+                                alignment: call.fragments.isEmpty ? .center : .top)
+                            .padding(.top, call.fragments.isEmpty ? 0 : 16)
+                            .padding(.bottom, 18)
+                    }.scrollIndicators(.hidden)
+                        .onChange(of: call.fragments.count) { _, _ in
+                            withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("transcript-bottom", anchor: .bottom) }
+                        }
+                }
             }
-            .sensoryFeedback(.impact(weight: .medium), trigger: activationFeedback) { _, _ in store.state.hapticsEnabled }
+        }.background(JournalStyle.background)
+            .onAppear { visible = true }
+            .onDisappear { visible = false; call.end() }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { call.end() } }
+            .task { await store.recoverOracleCalls() }
+            .sheet(isPresented: $showingSettings) { SettingsSheet().journalSheet() }
+            .sheet(isPresented: $showingQuestions) { QuestionMasterDrawer().journalSheet() }
+            .sheet(item: $capture) { selection in
+                AddMediaSheet(date: store.displayDate, initialKind: selection.kind, onSaved: onSaved).journalSheet()
+            }
+            .alert("Oracle", isPresented: Binding(get: { call.errorMessage != nil }, set: { if !$0 { call.errorMessage = nil } })) {
+                Button("OK") { call.errorMessage = nil }
+            } message: { Text(call.errorMessage ?? "") }
     }
 
-    private func enterOracle() {
-        guard !entering else { return }
-        entering = true; activationFeedback += 1
-        openingTask?.cancel()
-        openingTask = Task { @MainActor in
-            do { try await Task.sleep(for: .milliseconds(reduceMotion ? 120 : 460)); try Task.checkCancellation() }
-            catch { entering = false; return }
-            model.prepareOracleForOpening()
-            showingOracle = true
-        }
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text(store.displayDate.formatted(.dateTime.month(.abbreviated).day()))
+                .font(JournalStyle.heading()).tracking(-1.5).lineLimit(1)
+                .accessibilityIdentifier("home-date").accessibilityAddTraits(.isHeader)
+            Spacer()
+            CircleIconButton(symbol: "gearshape", label: "Settings", size: 42) { showingSettings = true }
+                .accessibilityIdentifier("home.settings").disabled(call.isBusy)
+            Button { showingQuestions = true } label: {
+                Image(systemName: "questionmark.bubble").font(.system(size: 20)).frame(width: 42, height: 42)
+                    .background(JournalStyle.field, in: Circle())
+            }.buttonStyle(.plain).accessibilityLabel("Question Master").accessibilityIdentifier("home.questions")
+                .disabled(call.isBusy)
+        }.padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 18)
     }
+    private func captureButton(_ symbol: String, label: String, kind: MediaKind) -> some View {
+        Button { capture = HomeCapture(kind: kind) } label: {
+            Image(systemName: symbol).font(.system(size: 17)).frame(width: 42, height: 42)
+                .background(JournalStyle.background, in: Circle())
+                .overlay(Circle().stroke(JournalStyle.line, lineWidth: 0.7))
+                .shadow(color: .black.opacity(0.08), radius: 7, y: 3)
+        }.buttonStyle(.plain).disabled(call.isBusy || store.isCapturingMedia)
+            .accessibilityLabel(label).accessibilityIdentifier("home.capture.\(kind == .audio ? "audio" : "video")")
+    }
+}
+
+private struct HomeCapture: Identifiable {
+    let kind: MediaKind
+    var id: String { kind.rawValue }
 }
 
 private struct HomePostPage: View {

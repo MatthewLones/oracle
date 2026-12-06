@@ -2,17 +2,37 @@
 
 A native iPhone reflection and contact prototype, evolved from Tribe. The bottom navigation is **Home, Discover, Record, Messages, Profile**.
 
-Home contains only the existing animated Oracle crystal, centered on the page. Tapping it opens the existing Oracle query drawer. Discover contains **Found You** and **Waiting On** with the existing connection flows. The former feed and Tribe section are no longer part of the navigation.
+Home shows the date, settings and help above the animated voice orb. Tap the orb to start or end a live AI call; microphone and played AI audio drive its animation. Two floating controls open video or audio capture. Live transcription appears below the orb. Discover contains **Found You** and **Waiting On** with the existing connection flows. The former feed and Tribe section are no longer part of the navigation.
 
-Profiles use the supplied Retro layout with the existing Editorial Today heading font: username and name, avatar, Instagram, Snapchat, phone number, centered Share Profile and Settings controls, and recording rows grouped by date, newest first. Video tiles show thumbnails, audio tiles show waveforms, and durations use `MM:SS`. The add tile and date options remain. Books, Recaps, Getting Started and photo posts are absent from this profile UI; previously saved data is retained.
+Profiles use the supplied Retro layout with the existing Editorial Today heading font: username and name, avatar, Instagram, Snapchat, phone number, centered Share Profile and Settings controls, and recording rows grouped by date, newest first. The white identity card flips to total recordings, minutes recorded and recording streak. Video tiles show thumbnails, audio tiles show waveforms, and durations use `MM:SS`. AI calls have a distinct mint tile and open their saved audio and transcript. The add tile and date options remain. Books, Recaps, Getting Started and photo posts are absent from this profile UI; previously saved data is retained.
 
 Record defaults to video and offers only video and audio modes. Stopping a recording saves it immediately to the active account's profile and opens that profile, without a review or publishing screen. New recordings retain the existing private audience default.
 
 Settings retain the existing profile editor, appearance, haptics and privacy controls. Contacts are editable in Edit Profile. **Dev** opens all bundled accounts; selecting one changes the app's active perspective, opens that profile and persists across launches. Oracle and Discover share the active account's Discovery state; other accounts use separate local sidecars.
 
-This remains a local demo: messages, Discovery and recordings do not synchronize between phones. Personal media, local configuration, backups and test artifacts stay local and ignored. Preserve the existing app identity, signing team and owner data during device upgrades; development defaults remain in `AGENTS.md`. Apple Developer Program administration and distribution remain deferred, and cloud CI is manual-only.
+Messages, Discovery and recordings do not synchronize between phones. Live calls stream microphone audio through the Mac service to OpenAI. Recordings and transcripts save on the iPhone; the Mac relay does not store them. Personal media, local configuration, backups and test artifacts stay local and ignored. Preserve the existing app identity, signing team and owner data during device upgrades; development defaults remain in `AGENTS.md`. Apple Developer Program administration and distribution remain deferred, and cloud CI is manual-only.
 
 The detailed foundation and feature notes below document earlier Tribe iterations. This overview describes Oracle's current UI.
+
+## Local live voice setup
+
+Use Node 22 or newer and an OpenAI API project with API billing enabled. Create a secret key in the [API dashboard](https://platform.openai.com/api-keys). ChatGPT subscriptions do not provide API credit.
+
+```sh
+cd /Users/matthewlones/git/oracle/Backend
+npm ci
+/usr/bin/python3 bootstrap.py
+open configure-key.command
+npm start
+```
+
+The key helper accepts a hidden paste and saves it to ignored `Backend/.env.local` with owner-only permissions. Do not paste a key into chat or put it in the iPhone app. Bootstrap generates a separate local device token and ignored `Config/Oracle.local.xcconfig`. Rebuild the app after first bootstrap or a Mac hostname/token change. API key changes are read on the next call without rebuilding.
+
+Keep the Mac service running and connect both devices to the same trusted Wi-Fi. Allow Oracle's Local Network and Microphone permissions on the iPhone. The USB cable is used for installation; calls also require the local network connection. Simulator connects to the service on `127.0.0.1`. The device uses the Mac's `.local` hostname and port 8787. This authenticated HTTP/WebSocket relay is for local development; internet deployment needs HTTPS and a user authentication service.
+
+Calls use [GPT-Live](https://developers.openai.com/api/docs/guides/live) (`gpt-live-1.1`) with the official OpenAI SDK and PCM audio over [WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets). Settings offer the model's supported voices plus accent and speaking-style preferences. The default is Ripple, Australian, Confident. Changes apply to the next call. `ORACLE_ROLE_INSTRUCTIONS` is an optional server-side instruction for the future role; currently callers choose the conversation topic. No profile history or contact data is sent. `store: false` disables stored Live sessions; OpenAI's normal API data policies still apply.
+
+The orb ports the supplied [beUI voice-orb](https://beui.dev/components/agents/voice-orb) renderer to native Metal. It uses actual microphone and rendered speaker levels. Interrupted saves retain local audio tracks for recovery before removing them. Backend authorization/configuration checks run with `npm test`; audio mixing, transcript grouping, recovery and profile behavior have focused Xcode coverage.
 
 ## Local iPhone checks
 
@@ -61,7 +81,7 @@ files are separate and are not changed by this repository setup.
 2. Choose **MyApp** and an iPhone simulator, then Run. The deployment target is iOS 18.
 3. For the existing connected iPhone, preserve team `NC7493JR2A` and bundle identifier `com.evanjohnstone.myapp` and upgrade-install. Do not uninstall, reset or run fixture arguments on that device. A separate fresh app may use a different bundle identifier.
 
-The friends map requires a public Mapbox token in the ignored local configuration described below. Other local prototype features do not require a backend. The audio capture screen uses the original MIT-licensed [VoiceRingKit from Libraries.dev](https://libraries.dev/voice-ring), vendored under `Packages/VoiceRingKit` at the revision recorded in its manifest. Xcode must have the Metal Toolchain component installed to compile the library’s lens shader. Its license is bundled under `Resources/Licenses`. The status bar belongs to iOS; the `retro.app` pill in the supplied captures is not drawn into the app.
+The friends map requires a public Mapbox token in the ignored local configuration described below. Live Oracle calls use the Mac service described above; other local prototype features do not require it. The audio capture screen uses the original MIT-licensed [VoiceRingKit from Libraries.dev](https://libraries.dev/voice-ring), vendored under `Packages/VoiceRingKit` at the revision recorded in its manifest. Xcode must have the Metal Toolchain component installed to compile the library’s lens shader. Its license is bundled under `Resources/Licenses`. The status bar belongs to iOS; the `retro.app` pill in the supplied captures is not drawn into the app.
 
 The original foundation was authored on Windows. Mac validation for Friends and Discovery is recorded below. The supplied files contain five light tab screenshots, sheet/conversation captures, and two dark viewer captures; other dark screens use adaptive colors derived from those references. Physical-device haptics still require a device check.
 

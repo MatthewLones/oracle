@@ -9,6 +9,7 @@ private enum CaptureMode: String, CaseIterable, Identifiable {
 
 struct AddMediaSheet: View {
     let date: Date
+    var initialKind: MediaKind = .video
     var initialPurpose: PostPurpose = .dailyReflection
     var questionID: String? = nil
     var questionText: String? = nil
@@ -75,7 +76,7 @@ struct AddMediaSheet: View {
             modeBar.gesture(modeSwipe)
         }.safeAreaPadding(.top, 12).background(JournalStyle.background).foregroundStyle(.primary)
             .presentationBackground(JournalStyle.background).interactiveDismissDisabled(locked)
-            .onAppear { viewActive = true; store.isCapturingMedia = true; activateMode() }
+            .onAppear { mode = initialKind == .audio ? .audio : .record; viewActive = true; store.isCapturingMedia = true; activateMode() }
             .task {
                 #if DEBUG
                 if !fixtureLoaded, CapturePreviewFixtures.requestedKind != nil { await loadCaptureFixture() }

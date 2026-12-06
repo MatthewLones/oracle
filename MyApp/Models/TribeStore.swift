@@ -7,7 +7,8 @@ extension AppStore {
         guard let context = postContext(for: photo.id) else {
             // Legacy posts predate audience metadata. A newer publication
             // with unreadable metadata must fail closed for other viewers.
-            return photo.ownerID == (viewerID ?? me.id) || !photo.id.hasPrefix("publication-")
+            return photo.ownerID == (viewerID ?? me.id)
+                || (!photo.id.hasPrefix("publication-") && !photo.id.hasPrefix("oracle-call-"))
         }
         return context.audience.permits(ownerID: photo.ownerID, viewerID: viewerID ?? me.id)
     }

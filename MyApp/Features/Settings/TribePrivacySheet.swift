@@ -7,11 +7,11 @@ struct TribePrivacySheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     Text("Your story stays yours.").font(JournalStyle.heading(34))
-                    section("On this device", "This is a local Tribe demo. Your recordings, drafts, messages, tribes and events are saved on this iPhone. Other people's activity and locations are sample content. This demo doesn't connect separate phones or publish to a Tribe server.")
-                    section("Choose who a story is for", "You choose a main tribe and optional groups when saving a post. Private saves stay out of shared feeds. Book use and Discovery use have separate controls. These audience choices demonstrate the intended experience on this device.")
-                    section("Camera, microphone and voice", "Camera and microphone access are used only for the recording actions you choose. Oracle uses on-device speech recognition when supported; otherwise you can type. Demo summaries are prepared from the supplied sample recordings; new recordings may not have a summary yet.")
+                    section("On this device", "Oracle saves your recordings, call audio, transcripts and messages on this iPhone. Discovery results and other people's activity are sample content. This demo does not synchronize separate phones.")
+                    section("Your recordings", "New video, audio and Oracle call recordings are private. Your profile keeps their original audio and dates.")
+                    section("Camera, microphone and voice", "Camera and microphone access are used for the actions you choose. Starting an Oracle call streams audio through your Mac to OpenAI for the conversation and live transcription. Your profile and earlier recordings are not sent. The Mac service has no app database and does not store call audio or transcripts.")
                     section("Maps and calendars", "Apple provides map services. You can choose a manual location instead of sharing device location. Adding an event to Calendar opens Apple's editor, where you choose whether and where to save it.")
-                    section("Sharing and keeping a copy", "Nothing is sent to another app until you use a share or calendar action. Your original recordings are retained. Export anything you want to keep before removing the app; removing it can remove its local data.")
+                    section("Sharing and keeping a copy", "Share actions use the iPhone's share sheet. Your call recordings and transcripts stay in your local profile. Export anything you want to keep before removing the app; removing it can remove its local data.")
                     section("Use Tribe thoughtfully", "Use recordings you have permission to share. Respect other people's privacy and do not use the demo for harassment or abusive content. A connected public service and its support and policy details will be introduced separately.")
                 }.padding(24)
             }.navigationTitle("Privacy").navigationBarTitleDisplayMode(.inline)

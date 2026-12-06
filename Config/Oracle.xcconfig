@@ -1,0 +1,4 @@
+ORACLE_BACKEND_HOST =
+ORACLE_BACKEND_PORT = 8787
+ORACLE_DEVICE_TOKEN =
+#include? "Oracle.local.xcconfig"
