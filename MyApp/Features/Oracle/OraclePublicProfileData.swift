@@ -10,13 +10,14 @@ enum OraclePublicProfileData {
     }
     static func contacts(for person: Person) -> Contacts {
         let index = TorontoAdventure.profileIDs.firstIndex(of: person.id) ?? person.id.utf8.reduce(0) { $0 + Int($1) } % 100
-        func filled(_ value: String?, fallback: String) -> String {
+        func filled(_ value: String?, fallback: String, legacy: String? = nil) -> String {
             let clean = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return clean.isEmpty ? fallback : clean
+            return clean.isEmpty || clean == legacy ? fallback : clean
         }
         let handle = String(person.username.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }.prefix(15))
-        return Contacts(instagram: filled(person.instagram, fallback: "@\(handle).demo"),
-                        snapchat: filled(person.snapchat, fallback: "\(String(person.id.prefix(7))).oracle"),
+        let snapHandle = String(handle.filter { $0.isLetter || $0.isNumber }.prefix(15))
+        return Contacts(instagram: filled(person.instagram, fallback: "@\(handle)", legacy: "@\(handle).demo"),
+                        snapchat: filled(person.snapchat, fallback: snapHandle, legacy: "\(String(person.id.prefix(7))).oracle"),
                         phone: filled(person.phoneNumber, fallback: String(format: "+1 (416) 555-01%02d", index)))
     }
     static func streak(personID: String, earnedDates: [Date], now: Date = Date()) -> ReflectionStreak {

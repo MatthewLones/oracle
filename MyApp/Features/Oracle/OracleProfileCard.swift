@@ -77,7 +77,11 @@ struct OracleProfileCard: View {
     }
     private func contact(_ title: String, symbol: String, value: String?, url: URL?) -> some View {
         let label = HStack(spacing: 7) {
-            Image(systemName: symbol).font(.system(size: 16)).frame(width: 18)
+            Group {
+                if title == "Instagram" { Image("InstagramGlyph").resizable().scaledToFit().frame(width: 18, height: 18) }
+                else if title == "Snapchat" { Image("SnapchatGlyph").resizable().scaledToFit().frame(width: 20, height: 20) }
+                else { Image(systemName: symbol).font(.system(size: 16)) }
+            }.frame(width: 20, height: 20).accessibilityHidden(true)
             Text(value ?? title).font(.system(size: 15)).lineLimit(1)
         }.frame(minHeight: 20).foregroundStyle(value == nil ? Color.gray : Color.black)
         return Group {

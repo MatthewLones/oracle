@@ -101,6 +101,19 @@ import XCTest
         }
     }
 
+    func testFirstMeetPlansRenderAsFullSizeCards() async throws {
+        let store = isolatedStore()
+        let content = DiscoveryActivityCard(active: true, personID: "liam").environment(store).padding(.horizontal, 20)
+        let measured = UIHostingController(rootView: content).sizeThatFits(in: CGSize(width: UIScreen.main.bounds.width, height: 5000))
+        XCTAssertGreaterThan(measured.height, 1000, "First-meet suggestions must be full activity cards, not compact rows.")
+        try await render(ScrollView { content }.environment(store), name: "Phone Full Size First Meet Plans") { view in
+            let scroll = try XCTUnwrap(subviews(UIScrollView.self, in: view).first)
+            XCTAssertGreaterThan(scroll.contentSize.height, scroll.bounds.height)
+            try await Task.sleep(for: .milliseconds(800))
+            capture(view, name: "Phone First Meet Activity Card")
+        }
+    }
+
     func testPublicStreaksRenderUnderOpenedProfileAvatars() async throws {
         let store = isolatedStore()
         _ = try XCTUnwrap(store.reflections.complete(ownerID: store.me.id, questionID: "small-moment", answerID: "isolated-streak", text: "A quiet walk helped me reflect."))

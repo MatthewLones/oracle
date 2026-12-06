@@ -332,7 +332,12 @@ final class OracleProfileUITests: XCTestCase {
         capture(app, "Oracle Unwrapped Profile")
         app.scrollViews["discovery.card.scroll"].swipeUp()
         XCTAssertTrue(app.descendants(matching: .any)["discovery.deck.activity"].waitForExistence(timeout: 5))
-        capture(app, "Oracle First Activity")
+        let plan = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.first-plan.")).firstMatch
+        for _ in 0..<4 where !plan.isHittable { app.scrollViews["discovery.card.scroll"].swipeUp() }
+        XCTAssertTrue(plan.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(plan.frame.height, 300)
+        XCTAssertGreaterThan(plan.frame.width, app.frame.width * 0.75)
+        capture(app, "Oracle Full Size First Meet Activity")
     }
     func testSavedFriendProfileKeepsTorontoPlansAndAnUnsentChatDraft() {
         let app = launch()

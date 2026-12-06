@@ -11,6 +11,13 @@ import XCTest
         let saved = OraclePublicProfileData.contacts(for: person)
         XCTAssertEqual(saved.instagram, person.instagram); XCTAssertEqual(saved.snapchat, person.snapchat); XCTAssertEqual(saved.phone, person.phoneNumber)
     }
+    func testGeneratedContactSuffixesAreReplacedWithPlainHandles() {
+        var person = Person(id: "liam", name: "Liam", username: "liam", avatar: "", homebase: "")
+        person.instagram = "@liam.demo"; person.snapchat = "liam.oracle"
+        let contacts = OraclePublicProfileData.contacts(for: person)
+        XCTAssertEqual(contacts.instagram, "@liam"); XCTAssertEqual(contacts.snapchat, "liam")
+        XCTAssertEqual(person.instagram, "@liam.demo", "Presentation cleanup must not overwrite saved profile data.")
+    }
     func testDisplayStreaksUseSeparateDemoDaysAndStillBreakAfterAMissedDay() throws {
         let cal = JournalCalendar.calendar
         let today = try XCTUnwrap(cal.date(from: DateComponents(year: 2026, month: 12, day: 6, hour: 12)))

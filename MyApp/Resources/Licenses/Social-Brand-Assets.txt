@@ -1,0 +1,12 @@
+Instagram and Snapchat glyphs
+
+Vector artwork sourced from Simple Icons (CC0 1.0):
+https://github.com/simple-icons/simple-icons/blob/develop/icons/instagram.svg
+https://github.com/simple-icons/simple-icons/blob/develop/icons/snapchat.svg
+https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md
+
+Instagram and Snapchat marks remain the property of their respective owners.
+The glyphs identify contact links; no partnership or endorsement is implied.
+Brand references:
+https://www.meta.com/brand/resources/instagram/instagram-brand/
+https://www.snap.com/brand-guidelines

@@ -96,9 +96,9 @@ struct ProfileView: View {
     }
     private func sectionHeading(_ title: String, identifier: String, open: @escaping () -> Void) -> some View {
         HStack {
-            Text(title).font(JournalStyle.heading(26)).tracking(-0.5)
+            Text(title).font(JournalStyle.heading(34)).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.8)
             Spacer()
-            Button(action: open) { Image(systemName: "ellipsis").font(.system(size: 22)).frame(width: 44, height: 44) }
+            Button(action: open) { Image(systemName: "ellipsis").font(.system(size: 26)).frame(width: 44, height: 44) }
                 .buttonStyle(.plain).accessibilityLabel("View all \(title.lowercased())")
                 .accessibilityIdentifier("profile.\(identifier).more")
         }.padding(.horizontal, 24)
