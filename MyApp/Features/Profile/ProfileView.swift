@@ -7,6 +7,8 @@ struct ProfileView: View {
     @Environment(AppStore.self) private var store
     @State private var settings = false
     @State private var integrations = false
+    @State private var questionHistory = false
+    @State private var planningConversation = false
     @State private var captureDate: ProfileCaptureDate?
     @State private var selectedRecording: JournalPhoto?
     @State private var recordedSeconds = 0.0
@@ -19,8 +21,12 @@ struct ProfileView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     OracleProfileCard(person: person, recordings: recordings, recordedSeconds: recordedSeconds,
-                                      onSettings: { settings = true }).padding(.top, 18)
+                                      onSettings: { settings = true }, onQuestions: isMe ? { questionHistory = true } : nil).padding(.top, 18)
                     knowledge
+                    if !isMe {
+                        DiscoveryActivityCard(active: true, personID: personID, onMessage: { planningConversation = true })
+                            .padding(.horizontal, 20).accessibilityElement(children: .contain).accessibilityIdentifier("profile.adventures")
+                    }
                     if isMe { integrationRow }
                     if isMe {
                         ForEach(store.journal.days(ownerID: personID, validPostIDs: Set(recordings.map(\.id)), today: store.displayDate)) { day in
@@ -47,6 +53,8 @@ struct ProfileView: View {
                 }.journalSheet()
             }
         }
+        .sheet(isPresented: $questionHistory) { QuestionHistoryView().journalSheet() }
+        .navigationDestination(isPresented: $planningConversation) { ConversationView(personID: personID) }
         .task(id: recordings.map(\.id).joined(separator: "|")) {
             var total = 0.0
             for recording in recordings {

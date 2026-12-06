@@ -6,6 +6,7 @@ struct OracleProfileCard: View {
     var recordedSeconds = 0.0
     var inset: CGFloat = 16
     var onSettings: () -> Void = {}
+    var onQuestions: (() -> Void)? = nil
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingStatistics = false
@@ -95,8 +96,14 @@ struct OracleProfileCard: View {
                     .foregroundStyle(.black).overlay(Capsule().stroke(.black, lineWidth: 1)).contentShape(Capsule())
             }.buttonStyle(.plain).accessibilityIdentifier("profile.share")
             if isMe {
+                if let onQuestions {
+                    Button(action: onQuestions) {
+                        Image(systemName: "questionmark.bubble").font(.system(size: 19)).frame(width: 46, height: 38)
+                            .foregroundStyle(.black).overlay(Capsule().stroke(.black, lineWidth: 1))
+                    }.buttonStyle(.plain).accessibilityLabel("Your questions").accessibilityIdentifier("profile.questions")
+                }
                 Button(action: onSettings) {
-                    Image(systemName: "gearshape").font(.system(size: 21)).frame(width: 64, height: 38)
+                    Image(systemName: "gearshape").font(.system(size: 21)).frame(width: 46, height: 38)
                         .foregroundStyle(.black).overlay(Capsule().stroke(.black, lineWidth: 1)).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("Settings").accessibilityIdentifier("settings")
             }

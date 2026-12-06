@@ -133,6 +133,10 @@ struct ConversationView: View {
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
         }
         .background(JournalStyle.background)
+        .onAppear {
+            let key = "\(store.me.id)|\(personID)"
+            if draft.isEmpty, let plan = store.conversationDrafts.removeValue(forKey: key) { draft = plan; focused = true }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)

@@ -32,6 +32,10 @@ final class OracleCallAudio: @unchecked Sendable {
                     self.engine.attach(self.player)
                     self.engine.connect(self.player, to: self.engine.mainMixerNode, format: self.playbackFormat)
                     try self.engine.inputNode.setVoiceProcessingEnabled(true)
+                    // Voice-processing setup can restore the receiver route. Choose the
+                    // built-in speaker after that setup, before negotiating tap formats.
+                    let session = AVAudioSession.sharedInstance()
+                    try session.overrideOutputAudioPort(.speaker)
                     let inputFormat = self.engine.inputNode.outputFormat(forBus: 0)
                     let outputFormat = self.engine.mainMixerNode.outputFormat(forBus: 0)
                     guard inputFormat.sampleRate > 0, outputFormat.sampleRate > 0,
@@ -53,6 +57,8 @@ final class OracleCallAudio: @unchecked Sendable {
                     self.outputTap = true
                     self.engine.prepare()
                     try self.engine.start()
+                    // Starting Voice I/O can apply its route policy again.
+                    try session.overrideOutputAudioPort(.speaker)
                     self.player.play()
                     continuation.resume()
                 } catch {

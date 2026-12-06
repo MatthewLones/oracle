@@ -28,16 +28,27 @@ final class QuestionMasterUITests: XCTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: selected)
         waitForExpectations(timeout: 5)
         app.buttons["home.questions"].tap()
-        XCTAssertFalse(app.buttons["questions.card.small-moment"].exists)
+        XCTAssertTrue(app.buttons["questions.card.small-moment"].exists)
+        app.buttons["questions.card.small-moment"].swipeLeft()
         XCTAssertFalse(app.buttons["questions.card.small-moment-meaning"].exists)
         let next = app.buttons["questions.card.feel-yourself"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         next.swipeLeft()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: next)
         waitForExpectations(timeout: 5)
-        app.swipeDown()
+        let drawer = app.scrollViews["questions.drawer"]
+        let handle = drawer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -12))
+        handle.press(forDuration: 0.1, thenDragTo: handle.withOffset(CGVector(dx: 0, dy: 470)))
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: drawer)
+        waitForExpectations(timeout: 5)
         let count = app.buttons["home.questions"].value as? String
         XCTAssertEqual(count, "13 questions available")
+        app.buttons["tab.profile"].tap()
+        XCTAssertTrue(app.buttons["profile.questions"].waitForExistence(timeout: 5))
+        app.buttons["profile.questions"].tap()
+        XCTAssertTrue(app.buttons["history.question.small-moment"].waitForExistence(timeout: 5))
+        app.buttons["history.question.small-moment"].tap()
+        XCTAssertTrue(app.staticTexts["Not answered yet"].waitForExistence(timeout: 5))
     }
     func testCancellingTextAnswerKeepsQuestionAvailable() throws {
         let app = try launch()

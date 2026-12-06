@@ -12,6 +12,7 @@ final class AppStore {
     var isCapturingMedia = false
     var oracleFocused = false
     var recordingSaveEvent: RecordingSaveEvent?
+    var conversationDrafts: [String: String] = [:]
     var displayDate = Date()
     let tribes: FriendCircles
     let reflections: ReflectionJournal

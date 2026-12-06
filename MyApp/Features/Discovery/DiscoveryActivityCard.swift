@@ -2,72 +2,22 @@ import SwiftUI
 
 struct DiscoveryActivityCard: View {
     var active: Bool
+    var personID = "evan"
     var onMessage: () -> Void = {}
-    @State private var mosaicStarted: Date?
-    @State private var finished = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-
+    @Environment(AppStore.self) private var store
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Your first adventure").font(JournalStyle.heading(25)).tracking(-0.5)
-                .padding(.horizontal, 21).padding(.top, 20).padding(.bottom, 16)
-            GeometryReader { geometry in
-                if let image = MediaLibrary.shared.image(for: "Discovery/golf.jpg") {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30,
-                                            paused: !active || finished || reduceMotion || scenePhase != .active)) { timeline in
-                        let elapsed = mosaicStarted.map { timeline.date.timeIntervalSince($0) } ?? -1
-                        DiscoveryMosaic(image: image, elapsed: reduceMotion && mosaicStarted != nil ? 4 : elapsed,
-                                        size: geometry.size)
-                    }
-                } else {
-                    DiscoveryAnonymousAvatar(seed: 0)
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Your first adventure").font(JournalStyle.heading(28)).tracking(-0.5)
+            ForEach(TorontoAdventure.plans(for: personID)) { plan in
+                TorontoAdventureView(adventure: plan) {
+                    store.conversationDrafts["\(store.me.id)|\(personID)"] = "Want to check out \(plan.venue) together?"
+                    onMessage()
                 }
-            }.frame(maxHeight: .infinity).frame(minHeight: 120)
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 19, topTrailingRadius: 19))
-                .accessibilityLabel(finished ? "A green golf course lined with trees" : "Finding your first adventure")
-            VStack(alignment: .leading, spacing: 10) {
-                Text("A round of golf").font(JournalStyle.heading(29)).tracking(-0.8).lineSpacing(-1)
-                    .fixedSize(horizontal: false, vertical: true)
-                Rectangle().fill(DiscoveryStyle.ink.opacity(0.15)).frame(height: 0.5).padding(.vertical, 3)
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Amherstview Golf Club").font(.system(size: 12, weight: .semibold))
-                        Text("613 389 5222").font(.system(size: 12)).foregroundStyle(DiscoveryStyle.forest.opacity(0.8))
-                    }
-                    Spacer()
-                    Text("NEAR KINGSTON").font(.system(size: 7, weight: .medium)).tracking(1)
-                        .foregroundStyle(DiscoveryStyle.forest.opacity(0.65)).padding(.top, 3)
-                }
-                Button(action: onMessage) {
-                    HStack { Text("Plan in chat"); Spacer(); Image(systemName: "bubble.left") }
-                        .font(.system(size: 13, weight: .medium)).padding(.horizontal, 17).frame(height: 42)
-                        .foregroundStyle(DiscoveryStyle.paper).background(DiscoveryStyle.forest, in: Capsule())
-                }.buttonStyle(.plain).accessibilityIdentifier("discovery.activity.chat")
-            }.padding(.horizontal, 21).padding(.top, 18).padding(.bottom, 20)
-        }.foregroundStyle(DiscoveryStyle.ink)
-            .background(DiscoveryStyle.paper, in: RoundedRectangle(cornerRadius: 19))
-            .overlay(RoundedRectangle(cornerRadius: 19).stroke(DiscoveryStyle.ink.opacity(0.2), lineWidth: 0.7))
-            .shadow(color: .black.opacity(0.1), radius: 15, y: 7)
-            .task(id: active) {
-                guard active, !finished else { return }
-                do {
-                    // The sheet settles for a full second before the image forms.
-                    try await Task.sleep(for: .seconds(1))
-                    try Task.checkCancellation()
-                    mosaicStarted = Date()
-                    try await Task.sleep(for: .seconds(reduceMotion ? 0.1 : 3))
-                    finished = true
-                } catch { mosaicStarted = nil }
             }
+        }
     }
 }
 
-/// SwiftUI Canvas adaptation of Libraries.dev img-fx pixels-organic:
-/// 320-point reference grid, sampled photo cells, stable random thresholds,
-/// cubic easing and a .07 soft dropout band over a sharp image base.
-/// Source: packages/img-fx/src/engine/reveal.ts, paintPixelatedDropLayer.
-/// Uses a cached tiny CPU bitmap rather than re-sampling the photo per frame.
 private struct DiscoveryMosaic: View {
     let image: UIImage
     let elapsed: Double

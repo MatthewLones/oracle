@@ -80,6 +80,21 @@ final class CaptureHardwareTests: XCTestCase {
             }
         }
     }
+    func testFrontCameraWarmStartupIsPrompt() async throws {
+        try requireCamera()
+        let camera = CaptureCamera()
+        camera.prepare()
+        await camera.waitForPendingOperations()
+        try await withPreview(camera) { _, host in
+            let tapped = ProcessInfo.processInfo.systemUptime
+            try await start(camera, video: true)
+            try await waitForPreview(host)
+            let latency = ProcessInfo.processInfo.systemUptime - tapped
+            print("Oracle front camera preview startup: \(latency) seconds")
+            XCTAssertEqual(camera.position, .front)
+            XCTAssertLessThan(latency, 2.5)
+        }
+    }
 
     func testSwitchingRecordAndPhotoKeepsVisiblePreview() async throws {
         try requireCamera()

@@ -82,6 +82,25 @@ final class OracleProfileUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Demo recording"].exists)
         capture(app, "Oracle Journal Source Moment")
     }
+    func testAnsweredQuestionCanBeReadFromTheProfileCard() {
+        let app = launch()
+        app.buttons["home.questions"].tap()
+        app.buttons["questions.card.small-moment"].tap()
+        app.buttons["oracle.selected-question"].tap()
+        let answer = "A walk beside the lake helped me clear my head."
+        let text = app.textViews["reflection.text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.tap(); text.typeText(answer)
+        app.buttons["reflection.text.save"].tap()
+        XCTAssertTrue(app.otherElements["reflection.reward"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        app.buttons["tab.profile"].tap()
+        XCTAssertTrue(app.buttons["profile.questions"].waitForExistence(timeout: 5))
+        app.buttons["profile.questions"].tap()
+        app.buttons["history.question.small-moment"].tap()
+        XCTAssertTrue(app.staticTexts[answer].waitForExistence(timeout: 5))
+        capture(app, "Oracle Profile Question Answer")
+    }
     func testQuestionSelectionTextAnswerRewardAndFollowup() {
         let app = launch()
         app.buttons["home.questions"].tap()
@@ -204,6 +223,9 @@ final class OracleProfileUITests: XCTestCase {
         app.buttons["tab.friends"].tap()
         XCTAssertTrue(app.buttons["discovery.notice.open"].waitForExistence(timeout: 5))
         app.buttons["discovery.notice.open"].tap()
+        XCTAssertTrue(app.otherElements["discovery.comparison"].waitForExistence(timeout: 5))
+        capture(app, "Oracle Shared Comparison")
+        app.buttons["discovery.ready-to-unwrap"].tap()
         let wrapping = app.buttons["discovery.unwrap"]
         XCTAssertTrue(wrapping.waitForExistence(timeout: 5))
         wrapping.tap()
@@ -215,6 +237,26 @@ final class OracleProfileUITests: XCTestCase {
         app.scrollViews["discovery.card.scroll"].swipeUp()
         XCTAssertTrue(app.descendants(matching: .any)["discovery.deck.activity"].waitForExistence(timeout: 5))
         capture(app, "Oracle First Activity")
+    }
+    func testSavedFriendProfileKeepsTorontoPlansAndAnUnsentChatDraft() {
+        let app = launch()
+        app.buttons["tab.friends"].tap()
+        dismissNotice(app)
+        app.buttons["discovery.mode.friends"].tap()
+        let friend = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "friends.person.")).firstMatch
+        XCTAssertTrue(friend.waitForExistence(timeout: 5)); friend.tap()
+        let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.activity.chat."))
+        var plan = choices.firstMatch
+        for _ in 0..<6 {
+            if let visible = choices.allElementsBoundByIndex.first(where: { $0.isHittable }) { plan = visible; break }
+            app.scrollViews["profile.recordings"].swipeUp()
+        }
+        XCTAssertTrue(plan.isHittable)
+        plan.tap()
+        let draft = app.textFields["message-input"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertTrue((draft.value as? String)?.hasPrefix("Want to check out ") == true)
+        capture(app, "Oracle Toronto Plan Chat Draft")
     }
     func testProfileKnowledgeCardStatsIntegrationsAndVoiceSettings() {
         let app = launch()

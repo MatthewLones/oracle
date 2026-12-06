@@ -101,11 +101,7 @@ struct DiscoveryEntry: Codable, Identifiable, Equatable {
     }
 
     var story: String {
-        switch seed % 3 {
-        case 0: "They enjoy making things, a round of golf, and conversations that carry on after the plans are over.\n\nLooking for someone to share ideas and get outside with."
-        case 1: "Coffee, long walks, and a book with the corners turned down.\n\nLooking for a friend to get outside with, laugh with, and try something new."
-        default: "A maker who enjoys a shared meal, an open fairway, and an unhurried conversation.\n\nLooking for someone to make plans and explore new places with."
-        }
+        TorontoAdventure.summary(for: TorontoAdventure.personID(seed: seed))
     }
 }
 
@@ -233,7 +229,7 @@ final class DiscoveryModel {
         visibleOffers(outgoing: outgoing).filter { !$0.isReady }
     }
     var readyEntries: [DiscoveryEntry] {
-        entries.filter { $0.isReady && (!$0.revealed || $0.viewings < 2) }.sorted { $0.id < $1.id }
+        entries.filter { $0.isReady && !$0.revealed }.sorted { $0.id < $1.id }
     }
     /// Both directions of a mutual match live in Found You, alongside inbound requests.
     var foundEntries: [DiscoveryEntry] { readyEntries + pending(outgoing: false) }

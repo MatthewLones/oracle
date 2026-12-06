@@ -27,7 +27,7 @@ struct OracleQuestionList: View {
         ScrollView {
             LazyVStack(spacing: 10) {
                 ForEach(store.availableReflectionQuestions) { question in
-                    ArcSwipeCard(onSwipe: { _ in store.reflections.reject(ownerID: store.me.id, questionID: question.id) }) {
+                    ArcSwipeCard(rightEnabled: false, onSwipe: { _ in store.reflections.reject(ownerID: store.me.id, questionID: question.id) }) {
                       Button {
                         OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
                         onSelect(question); dismiss()

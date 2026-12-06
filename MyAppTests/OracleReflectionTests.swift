@@ -46,6 +46,31 @@ import XCTest
         XCTAssertEqual(decoded.ownerID, "evan")
         XCTAssertTrue(decoded.rejectedIDs.isEmpty)
     }
+    func testQuestionHistorySurvivesDeletionAndKeepsAnswers() throws {
+        let root = folder()
+        let progress = ReflectionJournal(directory: root)
+        progress.remember(ownerID: "evan", questionID: "small-moment")
+        let award = try XCTUnwrap(progress.complete(ownerID: "evan", questionID: "small-moment", answerID: "kept", text: "I had a long walk with a friend."))
+        XCTAssertTrue(progress.reject(ownerID: "evan", questionID: "small-moment"))
+        let restored = ReflectionJournal(directory: root).snapshot(for: "evan")
+        XCTAssertTrue(restored.offeredIDs.contains("small-moment"))
+        XCTAssertEqual(restored.textAnswers.first?.text, "I had a long walk with a friend.")
+        XCTAssertEqual(restored.points, award.points)
+    }
+    func testUnwrappedDiscoveriesLeaveFoundYouAndTorontoPlansAreVaried() throws {
+        let model = DiscoveryModel()
+        let ready = try XCTUnwrap(model.readyEntries.first)
+        model.reveal(ready.id)
+        XCTAssertFalse(model.foundEntries.contains { $0.id == ready.id })
+        XCTAssertFalse(model.readyEntries.contains { $0.id == ready.id })
+        XCTAssertTrue(try XCTUnwrap(model.entry(ready.id)).revealed)
+        for person in AppStore.loadSeed().people {
+            let plans = TorontoAdventure.plans(for: person.id)
+            XCTAssertEqual(Set(plans.map(\.id)).count, 3)
+            XCTAssertTrue(plans.allSatisfy { $0.mapURL.absoluteString.contains("Toronto") && $0.url.scheme == "https" })
+        }
+        XCTAssertEqual(Set(TorontoAdventure.all.map(\.venue)).count, 10)
+    }
     func testSevenTierBoundariesAndProgressAreBounded() {
         XCTAssertEqual(ReflectionTier.all.count, 7)
         XCTAssertEqual(ReflectionTier.current(points: 99).name, "Seed")

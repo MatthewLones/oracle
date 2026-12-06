@@ -5,7 +5,7 @@ using namespace metal;
 [[ stitchable ]] half4 oracleEdgeVignette(float2 position, half4 inputColor, float2 size) {
   float2 edge = min(position, size - position);
   float distance = min(edge.x, edge.y);
-  float shadow = exp(-max(0.0, distance) / 38.0) * 0.075;
+  float shadow = exp(-max(0.0, distance) / 70.0) * 0.17;
   return half4(0.0, 0.0, 0.0, half(shadow));
 }
 

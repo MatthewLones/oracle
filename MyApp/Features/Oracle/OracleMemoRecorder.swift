@@ -29,6 +29,7 @@ final class OracleMemoRecorder {
             UIApplication.shared.isIdleTimerDisabled = true
             OracleFeedback.play(.start, haptics: store.state.hapticsEnabled)
             task = Task {
+                await Task.yield()
                 #if DEBUG && targetEnvironment(simulator)
                 if CapturePreviewFixtures.requestedKind == .audio {
                     do {

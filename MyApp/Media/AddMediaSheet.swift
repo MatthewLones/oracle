@@ -15,6 +15,7 @@ struct AddMediaSheet: View {
     var questionID: String? = nil
     var questionText: String? = nil
     var onSaved: () -> Void = {}
+    var preparedCamera: CaptureCamera? = nil
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -77,7 +78,7 @@ struct AddMediaSheet: View {
             if !videoOnly { modeBar.gesture(modeSwipe) }
         }.safeAreaPadding(.top, 12).background(JournalStyle.background).foregroundStyle(.primary)
             .presentationBackground(JournalStyle.background).interactiveDismissDisabled(locked)
-            .onAppear { mode = initialKind == .audio ? .audio : .record; viewActive = true; store.isCapturingMedia = true; activateMode() }
+            .onAppear { if let preparedCamera { camera = preparedCamera }; mode = initialKind == .audio ? .audio : .record; viewActive = true; store.isCapturingMedia = true; activateMode() }
             .task {
                 #if DEBUG
                 if !fixtureLoaded, CapturePreviewFixtures.requestedKind != nil { await loadCaptureFixture() }
@@ -242,8 +243,8 @@ struct AddMediaSheet: View {
         }
     }
     private func activateMode() {
-        cameraTask?.cancel(); camera.stop()
-        guard viewActive, mode == .record, pendingURL == nil else { return }
+        cameraTask?.cancel()
+        guard viewActive, mode == .record, pendingURL == nil else { camera.stop(); return }
         #if DEBUG
         if CapturePreviewFixtures.requestedKind != nil { return }
         #endif

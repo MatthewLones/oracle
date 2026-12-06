@@ -233,9 +233,15 @@ import XCTest
             }
         }
         let question = try XCTUnwrap(QuestionMasterLibrary.question("small-moment"))
+        OracleFeedback.prepare()
+        await CaptureAudioSession.shared.prepareForCapture()
+        let tapped = ProcessInfo.processInfo.systemUptime
         recorder.toggle(store: store, question: question)
         for _ in 0..<50 where !recorder.audio.isRecording { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertTrue(recorder.audio.isRecording, recorder.errorMessage ?? "Microphone must start.")
+        let latency = ProcessInfo.processInfo.systemUptime - tapped
+        print("Oracle microphone startup: \(latency) seconds")
+        XCTAssertLessThan(latency, 1.5)
         try await Task.sleep(for: .milliseconds(1300))
         recorder.finish(); recorder.finish()
         XCTAssertFalse(recorder.isBusy)
@@ -307,6 +313,48 @@ import XCTest
         XCTAssertEqual(post.oracleCall?.transcript.last?.text, "Local audio check.")
         XCTAssertFalse(store.isCapturingMedia)
     }
+
+    func testOracleLiveGreetingThroughConfiguredMacOnPhone() async throws {
+        let id = "oracle-hardware-check-\(UUID().uuidString)"
+        let person = Person(id: id, name: "Audio check", username: "audio-check", avatar: "", homebase: "")
+        let seed = SeedData(currentUserID: id, people: [person], photos: [], messages: [], friendIDs: [])
+        let persistence = FileManager.default.temporaryDirectory.appending(path: id).appending(path: "state.json")
+        let store = AppStore(persistenceURL: persistence, seed: seed)
+        let controller = OracleCallController()
+        defer {
+            controller.end()
+            try? FileManager.default.removeItem(at: persistence.deletingLastPathComponent())
+            if let folders = try? FileManager.default.contentsOfDirectory(at: OracleCallArchive.root, includingPropertiesForKeys: nil) {
+                for folder in folders {
+                    if let data = try? Data(contentsOf: folder.appending(path: "call.json")),
+                       let manifest = try? AppStore.decoder().decode(OracleCallManifest.self, from: data), manifest.ownerID == id {
+                        try? FileManager.default.removeItem(at: folder)
+                    }
+                }
+            }
+        }
+        controller.toggle(store: store)
+        for _ in 0..<260 where controller.phase == .connecting { try await Task.sleep(for: .milliseconds(100)) }
+        guard controller.phase == .active else {
+            XCTFail("\(controller.errorMessage ?? "Audio must connect.") \(controller.diagnosticCode ?? "")")
+            return
+        }
+        var peak = 0.0
+        for _ in 0..<80 { try await Task.sleep(for: .milliseconds(100)); peak = max(peak, controller.assistantLevel) }
+        XCTAssertGreaterThan(peak, 0.01, "The orb meter must use actual rendered speaker audio.")
+        let routes = AVAudioSession.sharedInstance().currentRoute.outputs.map { $0.portType.rawValue }
+        print("Oracle live output route: \(routes)")
+        XCTAssertTrue(AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }, "The built-in speaker should be used for calls: \(routes)")
+        controller.end()
+        for _ in 0..<100 where controller.phase != .idle { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertNil(controller.errorMessage)
+        let post = try XCTUnwrap(store.state.seed.photos.first)
+        XCTAssertEqual(post.ownerID, id)
+        XCTAssertGreaterThan(post.oracleCall?.duration ?? 0, 1)
+        XCTAssertTrue(post.oracleCall?.transcript.contains { $0.speaker == .assistant } == true)
+        XCTAssertFalse(store.isCapturingMedia)
+    }
+
 
     func testDailyJournalProcessesCapturedAudioWithTimedSourcesOnPhone() async throws {
         let store = isolatedStore()

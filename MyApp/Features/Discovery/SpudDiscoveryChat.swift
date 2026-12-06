@@ -130,7 +130,7 @@ struct DiscoveryBrowserDrawer: View {
                 } else {
                     let entries = isReadyQueue ? model.readyEntries : outgoing ? model.pending(outgoing: true) : model.foundEntries
                     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                        DiscoverySwipeCard(seed: entry.seed, story: entry.story,
+                        DiscoverySwipeCard(seed: entry.seed, story: TorontoAdventure.summary(for: TorontoAdventure.personID(seed: entry.seed, excluding: store.me.id)),
                                            ready: entry.isReady, revealed: entry.revealed,
                                            identifier: "discovery.entry.\(entry.id)",
                                            leftTitle: entry.isReady ? nil : outgoing ? "Revoke" : "Decline",

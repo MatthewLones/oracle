@@ -46,17 +46,19 @@ struct ReflectionSnapshot: Codable {
     var awards: [ReflectionAward] = []
     var textAnswers: [ReflectionTextAnswer] = []
     var rejectedIDs: Set<String> = []
+    var offeredIDs: Set<String> = []
     var points: Int { awards.reduce(0) { $0 + $1.points } }
     var answeredIDs: Set<String> { Set(awards.compactMap(\.questionID)) }
 
     init(ownerID: String) { self.ownerID = ownerID }
-    private enum CodingKeys: String, CodingKey { case ownerID, awards, textAnswers, rejectedIDs }
+    private enum CodingKeys: String, CodingKey { case ownerID, awards, textAnswers, rejectedIDs, offeredIDs }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         ownerID = try values.decode(String.self, forKey: .ownerID)
         awards = try values.decodeIfPresent([ReflectionAward].self, forKey: .awards) ?? []
         textAnswers = try values.decodeIfPresent([ReflectionTextAnswer].self, forKey: .textAnswers) ?? []
         rejectedIDs = try values.decodeIfPresent(Set<String>.self, forKey: .rejectedIDs) ?? []
+        offeredIDs = try values.decodeIfPresent(Set<String>.self, forKey: .offeredIDs) ?? []
     }
 }
 
@@ -79,11 +81,26 @@ final class ReflectionJournal {
     }
     func snapshot(for ownerID: String) -> ReflectionSnapshot { accounts[ownerID] ?? ReflectionSnapshot(ownerID: ownerID) }
     func acknowledge(_ award: ReflectionAward) { if latestAward?.id == award.id { latestAward = nil } }
+    func remember(ownerID: String, questionID: String) {
+        var value = snapshot(for: ownerID)
+        guard QuestionMasterLibrary.question(questionID) != nil, value.offeredIDs.insert(questionID).inserted else { return }
+        _ = persist(value)
+    }
+    @discardableResult private func persist(_ value: ReflectionSnapshot) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+            let key = value.ownerID.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? UUID().uuidString
+            try encoder.encode(value).write(to: directory.appending(path: key + ".json"), options: .atomic)
+            accounts[value.ownerID] = value; errorMessage = nil; return true
+        } catch { errorMessage = "Couldn't save question history. Try again."; return false }
+    }
     @discardableResult
     func reject(ownerID: String, questionID: String) -> Bool {
         guard QuestionMasterLibrary.question(questionID) != nil else { return false }
         var value = snapshot(for: ownerID)
         value.rejectedIDs.insert(questionID)
+        value.offeredIDs.insert(questionID)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
@@ -139,7 +156,6 @@ final class ReflectionJournal {
 
 enum OracleKnowledge {
     static func demo(for person: Person) -> String {
-        let name = person.name.components(separatedBy: " ").first ?? person.name
-        return "\(name) is drawn to people who make ordinary days feel full. A conversation that wanders, a plan made on a whim, and time outside with good company all leave a mark.\n\nThere's a thoughtful side beneath that curiosity: a wish to make things that matter, keep close to the people who feel like home, and keep finding new parts of life to be excited about."
+        TorontoAdventure.summary(for: person.id)
     }
 }

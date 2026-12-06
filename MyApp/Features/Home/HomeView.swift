@@ -9,6 +9,7 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var call = OracleCallController()
     @State private var memo = OracleMemoRecorder()
+    @State private var camera = CaptureCamera()
     @State private var selectedQuestion: ReflectionQuestion?
     @State private var sheet: HomeOracleSheet?
     @State private var pendingReward: ReflectionAward?
@@ -40,6 +41,7 @@ struct HomeView: View {
                             Spacer()
                             OracleRoundButton(symbol: "video", label: "Record video") {
                                 OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
+                                Task { await camera.start(video: true) }
                                 sheet = .camera(selectedQuestion)
                             }.disabled(busy).accessibilityIdentifier("home.capture.video")
                         }.frame(width: min(350, geometry.size.width - 32))
@@ -56,8 +58,8 @@ struct HomeView: View {
                         } else if memo.isBusy || call.phase == .connecting || call.phase == .saving { ProgressView().controlSize(.small) }
                     }.frame(height: 16).foregroundStyle(Color.primary).accessibilityIdentifier("oracle.recording.state")
                     if let question = selectedQuestion {
-                        ArcSwipeCard(onSwipe: { _ in
-                            guard store.reflections.reject(ownerID: store.me.id, questionID: question.id) else { return false }
+                        ArcSwipeCard(rightSymbol: "arrow.uturn.backward", rightLabel: "Return to questions", onSwipe: { right in
+                            if !right, !store.reflections.reject(ownerID: store.me.id, questionID: question.id) { return false }
                             selectedQuestion = nil
                             return true
                         }) {
@@ -84,7 +86,9 @@ struct HomeView: View {
                 }.frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }.scrollIndicators(.hidden)
         }.background(JournalStyle.background)
-            .onAppear { visible = true; receiveAward(); presentRewardIfReady() }
+            .onAppear { visible = true; camera.prepare(); receiveAward(); presentRewardIfReady() }
+            .task { await CaptureAudioSession.shared.prepareForCapture(); OracleFeedback.prepare() }
+            .onChange(of: sheet?.id) { _, id in if id == nil { camera.prepare() } }
             .onDisappear { visible = false; store.oracleFocused = false; rewardTask?.cancel(); rewardTask = nil; memo.finish(); call.end() }
             .onChange(of: scenePhase) { _, phase in if phase == .background { memo.finish(); call.end() } }
             .onChange(of: memo.audio.isRecording) { before, after in if before && !after { memo.finish() } }
@@ -95,14 +99,17 @@ struct HomeView: View {
             .sheet(item: $sheet, onDismiss: presentRewardIfReady) { selection in
                 switch selection {
                 case .questions:
-                    OracleQuestionList { selectedQuestion = $0 }.journalSheet().presentationDetents([.medium, .large])
+                    OracleQuestionList {
+                        store.reflections.remember(ownerID: store.me.id, questionID: $0.id)
+                        selectedQuestion = $0
+                    }.journalSheet().presentationDetents([.medium, .large])
                 case .text(let question):
                     OracleTextAnswerSheet(question: question) { receiveAward() }.journalSheet()
                 case .camera(let question):
                     AddMediaSheet(date: store.displayDate, videoOnly: true, initialPurpose: question == nil ? .dailyReflection : .note,
                         questionID: question?.id, questionText: question?.text, onSaved: {
                             if question == nil { onSaved() } else { receiveAward() }
-                        }).journalSheet().presentationDetents([.fraction(0.88), .large])
+                        }, preparedCamera: camera).journalSheet().presentationDetents([.fraction(0.88), .large])
                 case .reward(let award):
                     ReflectionRewardSheet(award: award).journalSheet().presentationDetents([.height(470)])
                 }

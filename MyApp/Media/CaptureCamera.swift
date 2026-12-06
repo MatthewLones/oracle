@@ -33,7 +33,8 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
     @ObservationIgnored private var videoOutputs: [AVCaptureDevice.Position: AVCaptureVideoDataOutput] = [:]
     @ObservationIgnored private var audioOutput: AVCaptureAudioDataOutput?
     @ObservationIgnored private var latestFrames: [AVCaptureDevice.Position: CVPixelBuffer] = [:]
-    @ObservationIgnored private var activePosition: AVCaptureDevice.Position = .back
+    @ObservationIgnored private var activePosition: AVCaptureDevice.Position = .front
+    @ObservationIgnored private var multiCamRequested = false
     @ObservationIgnored private var split = false
     @ObservationIgnored private var configuredVideo: Bool?
     @ObservationIgnored private var lease: UUID?
@@ -50,12 +51,14 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
     @ObservationIgnored private var sessionObservers: [NSObjectProtocol] = []
 
     @MainActor var ready = false
+    @MainActor private var startedVideo: Bool?
+    @MainActor private var isStarting = false
     @MainActor var isRecording = false
     @MainActor var isFinishing = false
     @MainActor var isCapturing = false
     @MainActor var supportsDual = false
     @MainActor var dualEnabled = false
-    @MainActor var position: AVCaptureDevice.Position = .back
+    @MainActor var position: AVCaptureDevice.Position = .front
     @MainActor var previewRevision = 0
     @MainActor var zoomFactor: CGFloat = 1
     @MainActor var error: String?
@@ -65,7 +68,12 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
 
     @MainActor
     func start(video: Bool) async {
+        if ready && startedVideo == video { return }
+        guard !isStarting else { return }
         guard !Task.isCancelled, UIApplication.shared.applicationState != .background else { return }
+        isStarting = true
+        var scheduled = false
+        defer { if !scheduled { isStarting = false } }
         let generation = requests.advance()
         ready = false
         error = nil
@@ -81,6 +89,7 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
             guard !Task.isCancelled, requests.matches(generation) else { return }
             guard microphoneAllowed else { error = "Allow microphone access in Settings to record video with sound."; return }
         }
+        scheduled = true
         queue.async { [weak self] in
             guard let self, self.requests.matches(generation) else { return }
             do {
@@ -95,7 +104,7 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
                 self.observeSession(generation: generation)
                 if !self.session.isRunning { self.session.startRunning() }
                 guard self.requests.matches(generation) else { self.tearDownSession(); return }
-                let dual = self.videoInputs.count == 2
+                let dual = video && AVCaptureMultiCamSession.isMultiCamSupported
                 let running = self.session.isRunning
                 let zoom = self.videoInputs[self.activePosition]?.device.videoZoomFactor ?? 1
                 let previewRevision = self.expectedPreviewRevision
@@ -103,6 +112,8 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
                     guard self.requests.matches(generation) else { return }
                     self.previewRevision = previewRevision
                     self.ready = running
+                    self.isStarting = false
+                    self.startedVideo = video
                     self.zoomFactor = zoom
                     self.supportsDual = dual
                     self.dualEnabled = self.split
@@ -115,6 +126,7 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
                     guard self.requests.matches(generation) else { return }
                     self.previewRevision = previewRevision
                     self.error = error.localizedDescription
+                    self.isStarting = false
                     self.isRecording = false
                     self.isFinishing = false
                 }
@@ -131,7 +143,7 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
     }
 
     private func configure(video: Bool) throws {
-        if video, AVCaptureMultiCamSession.isMultiCamSupported {
+        if video, multiCamRequested, AVCaptureMultiCamSession.isMultiCamSupported {
             do { try buildSession(video: true, multi: true); return }
             catch { tearDownSession() }
         }
@@ -144,7 +156,7 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
         candidate.automaticallyConfiguresApplicationAudioSession = false
         candidate.beginConfiguration()
         do {
-            if !multi { candidate.sessionPreset = .high }
+            if !multi { candidate.sessionPreset = candidate.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high }
             let positions: [AVCaptureDevice.Position] = multi ? [.back, .front] : [activePosition]
             for position in positions {
                 guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position) else {
@@ -389,8 +401,47 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
     @MainActor
     func setDualEnabled(_ enabled: Bool) {
         guard supportsDual, !isFinishing else { return }
-        dualEnabled = enabled
-        queue.async { [weak self] in self?.split = enabled }
+        let generation = requests.current()
+        queue.async { [weak self] in
+            guard let self, self.requests.matches(generation) else { return }
+            do {
+                if enabled, self.videoInputs.count < 2 {
+                    self.tearDownSession(); self.multiCamRequested = true
+                    try self.configure(video: true); self.configuredVideo = true
+                    self.lease = try CaptureAudioSession.shared.acquireOnCaptureQueue()
+                    self.connectPreviews(); self.observeSession(generation: generation); self.session.startRunning()
+                }
+                self.split = enabled && self.videoInputs.count == 2
+                let split = self.split, running = self.session.isRunning, revision = self.expectedPreviewRevision
+                DispatchQueue.main.async {
+                    if self.requests.matches(generation) {
+                        self.dualEnabled = split; self.ready = running
+                        self.previewRevision = revision
+                    }
+                }
+            } catch { DispatchQueue.main.async { self.error = error.localizedDescription } }
+        }
+    }
+
+    /// Build the front-camera graph only after permission was previously granted.
+    /// Nothing runs or records until start() is called from the camera button.
+    @MainActor func prepare() {
+        guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized,
+              AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return }
+        queue.async { [weak self] in
+            guard let self else { return }
+            do {
+                self.split = false
+                DispatchQueue.main.async { self.dualEnabled = false }
+                if self.activePosition != .front {
+                    if self.videoInputs.count == 1 { try self.replaceSingleCamera(with: .front, video: true) }
+                    self.activePosition = .front
+                    DispatchQueue.main.async { self.position = .front }
+                }
+                if self.configuredVideo == nil { try self.configure(video: true); self.configuredVideo = true }
+            }
+            catch { self.tearDownSession() }
+        }
     }
 
     @MainActor
@@ -477,6 +528,7 @@ final class CaptureCamera: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
     func stop() {
         _ = requests.advance()
         ready = false
+        isStarting = false
         isRecording = false
         isFinishing = false
         isCapturing = false

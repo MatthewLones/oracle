@@ -46,6 +46,7 @@ final class OracleCallController {
     private func start(store: AppStore, question: ReflectionQuestion?) {
         guard phase == .idle, !store.isCapturingMedia else { return }
         phase = .connecting; errorMessage = nil; fragments = []
+        OracleFeedback.beginCalling()
         diagnosticCode = nil
         microphoneLevel = 0; assistantLevel = 0
         self.store = store
@@ -178,6 +179,7 @@ final class OracleCallController {
                 if let self, self.generation == requestID { self.end(error: "The voice connection was interrupted.") }
             }
         }
+        OracleFeedback.endCalling()
         try await pipeline.start(in: directory)
         guard generation == requestID, !Task.isCancelled else { _ = await pipeline.stop(); return }
         phase = .active
@@ -208,6 +210,7 @@ final class OracleCallController {
 
     func end(error: String? = nil) {
         guard phase == .connecting || phase == .active else { return }
+        OracleFeedback.endCalling()
         phase = .saving; generation = UUID()
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Save Oracle call") { [weak self] in
             Task { @MainActor [weak self] in self?.endBackgroundTask() }

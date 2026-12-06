@@ -26,7 +26,7 @@ struct DiscoveryPromptOrb: View {
                     HStack {
                         Spacer()
                         OracleRoundButton(symbol: "bubble.left", label: "Type a search") {
-                            OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled); openText()
+                            OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled); model.prompt = ""; openText()
                         }.disabled(voice.isBusy).accessibilityIdentifier("discovery.orb.chat")
                     }.frame(width: min(350, geometry.size.width - 32))
                         .offset(y: -diameter * 0.43 - (voice.isBusy ? 34 : 0))

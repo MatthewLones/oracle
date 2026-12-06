@@ -198,32 +198,18 @@ struct OracleDrawer: View {
             VStack(spacing: 28) {
                 Text(model.oracleSubmittedQuery).font(JournalStyle.heading(27)).tracking(-0.4)
                     .multilineTextAlignment(.center).padding(.horizontal, 12)
-                ZStack {
-                    ForEach(Array(model.oracleResults.prefix(3).enumerated()).reversed(), id: \.element.id) { index, candidate in
-                        if index == 0 {
-                            ArcSwipeCard(leftSymbol: "xmark", rightSymbol: "checkmark", leftLabel: "Pass", rightLabel: "Approve", onSwipe: { right in
-                                let saved = right ? model.reachOut(to: candidate) != nil : model.pass(candidate)
-                                if saved { feedback += 1 }
-                                return saved
-                            }) {
-                                Button { path.append(candidate) } label: {
-                                    DiscoveryPreviewCard(seed: candidate.seed, story: candidate.story)
-                                        .shadow(color: .black.opacity(0.06), radius: 16, y: 7)
-                                }.buttonStyle(.plain).accessibilityLabel("Review possible connection")
-                                    .accessibilityIdentifier("discovery.candidate.\(candidate.id)")
-                            }.id(candidate.id)
-                        } else {
-                            DiscoveryPreviewCard(seed: candidate.seed, story: candidate.story)
-                                .scaleEffect(1 - CGFloat(index) * 0.045).offset(y: CGFloat(index) * 13)
-                                .rotationEffect(.degrees(index == 1 ? -3 : 3)).allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                    }
-                }.padding(.bottom, 20)
-                if let candidate = model.oracleResults.first {
-                    candidateActions(candidate, returnToResults: false)
-                    Text("\(model.oracleResults.count)").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-                        .accessibilityLabel("\(model.oracleResults.count) suggestions remaining")
-                } else {
+                ForEach(model.oracleResults) { candidate in
+                    ArcSwipeCard(leftSymbol: "xmark", rightSymbol: "checkmark", leftLabel: "Pass", rightLabel: "Approve", onSwipe: { right in
+                        let saved = right ? model.reachOut(to: candidate) != nil : model.pass(candidate)
+                        if saved { feedback += 1 }; return saved
+                    }) {
+                        Button { path.append(candidate) } label: {
+                            DiscoveryPreviewCard(seed: candidate.seed, story: TorontoAdventure.summary(for: TorontoAdventure.personID(seed: candidate.seed, excluding: store.me.id)))
+                        }.buttonStyle(.plain).accessibilityLabel("Review possible connection")
+                            .accessibilityIdentifier("discovery.candidate.\(candidate.id)")
+                    }.id(candidate.id)
+                }
+                if model.oracleResults.isEmpty {
                     Image(systemName: "checkmark.circle").font(.system(size: 38, weight: .light)).foregroundStyle(DiscoveryStyle.forest)
                         .padding(30).accessibilityLabel("You've reviewed everyone").accessibilityIdentifier("oracle.results.complete")
                 }
@@ -234,21 +220,8 @@ struct OracleDrawer: View {
 
     private func candidateDetail(_ candidate: DiscoveryCandidate) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack(spacing: 16) {
-                    DiscoveryAnonymousAvatar(seed: candidate.seed).frame(width: 76, height: 76).clipShape(Circle())
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("A possible connection").font(JournalStyle.heading(27)).tracking(-0.6)
-                        Text("Sample profile · identity opens after a mutual yes").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Text("A little about them").font(JournalStyle.heading(25))
-                Text(candidate.story).font(.body).lineSpacing(6)
-                VStack(alignment: .leading, spacing: 8) {
-                    DiscoveryEyebrow(text: "What brought you here")
-                    Text(model.oracleSubmittedQuery).font(.subheadline).foregroundStyle(.secondary)
-                }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(JournalStyle.surface, in: RoundedRectangle(cornerRadius: 22))
+            VStack(spacing: 24) {
+                DiscoveryComparisonCard(seed: candidate.seed, approvedByMe: false, approvedByThem: false)
                 candidateActions(candidate, returnToResults: true)
             }.padding(22)
         }.scrollIndicators(.hidden).background(JournalStyle.background)

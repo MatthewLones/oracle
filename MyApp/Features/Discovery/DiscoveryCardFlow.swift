@@ -11,10 +11,12 @@ struct DiscoveryCardFlow: View {
     @State private var activityVisible = false
     @State private var countedViewing = false
     @State private var feedback = 0
+    @State private var showingGift = false
+    @State private var celebrating = false
 
     private var entry: DiscoveryEntry? { model.entry(entryID) }
     private var person: Person {
-        let id = entryID == "demo-4" ? "juan" : ["tristan", "jiv", "juan"][(entry?.seed ?? 0) % 3]
+        let id = entryID == "demo-4" && store.me.id != "juan" ? "juan" : TorontoAdventure.personID(seed: entry?.seed ?? 0, excluding: store.me.id)
         return store.person(id) ?? store.me
     }
 
@@ -30,10 +32,15 @@ struct DiscoveryCardFlow: View {
                         ScrollView {
                             VStack(spacing: 0) {
                                 Group {
-                                    if entry.isReady {
-                                        gift(interactive: true).frame(height: height)
-                                    } else {
+                                    ZStack {
                                         comparison(entry, height: height)
+                                            .rotation3DEffect(.degrees(showingGift ? 180 : 0), axis: (x: 0, y: 1, z: 0))
+                                            .opacity(showingGift ? 0 : 1).allowsHitTesting(!showingGift).accessibilityHidden(showingGift)
+                                        if entry.isReady {
+                                            gift(interactive: true).frame(height: height)
+                                                .rotation3DEffect(.degrees(showingGift ? 0 : -180), axis: (x: 0, y: 1, z: 0))
+                                                .opacity(showingGift ? 1 : 0).allowsHitTesting(showingGift).accessibilityHidden(!showingGift)
+                                        }
                                     }
                                 }.frame(height: height)
                                     .padding(.horizontal, 20).padding(.top, 12)
@@ -52,43 +59,25 @@ struct DiscoveryCardFlow: View {
                         if !countedViewing { countedViewing = true; model.recordViewing(entryID) }
                         return
                     }
-                    // Ready people are immediately wrapped. The old approval
-                    // comparison/flip detour no longer delays opening them.
                 }
             }
-        }.sensoryFeedback(.impact(weight: .medium), trigger: feedback) { _, _ in store.state.hapticsEnabled }
+        }.overlay { if celebrating { DiscoveryConfetti() } }
+            .task(id: celebrating) {
+                if celebrating { try? await Task.sleep(for: .seconds(3)); celebrating = false }
+            }.sensoryFeedback(.impact(weight: .medium), trigger: feedback) { _, _ in store.state.hapticsEnabled }
     }
 
     private func comparison(_ entry: DiscoveryEntry, height: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 0) {
-                storyColumn(title: store.me.name.components(separatedBy: " ").first ?? "You",
-                            text: "You make things, spend time with your people, and look for a little adventure in the everyday.", isMe: true)
-                Rectangle().fill(DiscoveryStyle.ink.opacity(0.1)).frame(width: 0.5).padding(.vertical, 22)
-                storyColumn(title: "Potential friend", text: entry.story, isMe: false)
-            }.frame(maxWidth: .infinity).frame(height: height - 148)
-                .background(DiscoveryStyle.paper, in: RoundedRectangle(cornerRadius: 19))
-                .overlay(RoundedRectangle(cornerRadius: 19).stroke(DiscoveryStyle.ink.opacity(0.13), lineWidth: 0.7))
-                .shadow(color: .black.opacity(0.07), radius: 16, y: 7)
-                .modifier(DiscoveryCardTilt(enabled: !entry.isReady))
-                .accessibilityIdentifier("discovery.comparison")
-            HStack(spacing: 0) {
-                approvalSeal(isMe: true, approved: entry.approvedByMe, seed: entry.seed)
-                approvalSeal(isMe: false, approved: entry.approvedByThem, seed: entry.seed)
-            }.frame(height: 148)
+        VStack(spacing: 18) {
+            DiscoveryComparisonCard(seed: entry.seed, approvedByMe: entry.approvedByMe, approvedByThem: entry.approvedByThem, personID: person.id)
+                .modifier(DiscoveryCardTilt())
+            if entry.isReady {
+                Button("Ready to unwrap") {
+                    OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
+                    withAnimation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.06)) { showingGift = true }
+                }.buttonStyle(DiscoveryNeutralButton()).accessibilityIdentifier("discovery.ready-to-unwrap")
+            }
         }
-    }
-
-    private func storyColumn(title: String, text: String, isMe: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(title).font(JournalStyle.heading(isMe ? 28 : 21)).tracking(-0.5)
-                .lineLimit(1).minimumScaleFactor(0.75).frame(height: 36, alignment: .leading)
-            Text(text).font(.system(size: 13)).lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }.foregroundStyle(DiscoveryStyle.ink).padding(.horizontal, 16).padding(.vertical, 22)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .clipped()
     }
 
     private func gift(interactive: Bool) -> some View {
@@ -100,6 +89,8 @@ struct DiscoveryCardFlow: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.9)) {
                 revealed = true
             }
+            celebrating = true
+            OracleFeedback.play(.success, haptics: store.state.hapticsEnabled)
             feedback += 1
         }
     }
@@ -160,8 +151,7 @@ struct DiscoveryCardFlow: View {
                             .opacity(phase.isIdentity ? 1 : 0.65)
                     }
                     .accessibilityElement(children: .contain).accessibilityIdentifier("discovery.deck.profile")
-                DiscoveryActivityCard(active: activityVisible, onMessage: { onMessage(person) })
-                    .frame(height: height)
+                DiscoveryActivityCard(active: activityVisible, personID: person.id, onMessage: { onMessage(person) })
                     .scrollTransition(.interactive, axis: .vertical) { [reduceMotion] content, phase in
                         content.scaleEffect(phase.isIdentity || reduceMotion ? 1 : 0.94)
                             .opacity(phase.isIdentity ? 1 : 0.65)

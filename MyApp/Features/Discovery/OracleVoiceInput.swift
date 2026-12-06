@@ -22,18 +22,7 @@ final class OracleVoiceInput {
         let token = UUID(); generation = token
         isPreparing = true
         defer { if generation == token { isPreparing = false } }
-        var status = SFSpeechRecognizer.authorizationStatus()
-        if status == .notDetermined {
-            status = await withCheckedContinuation { reply in
-                SFSpeechRecognizer.requestAuthorization { reply.resume(returning: $0) }
-            }
-        }
-        guard generation == token, !Task.isCancelled else { return }
-        guard status == .authorized, let recognizer = SFSpeechRecognizer(),
-              recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
-            error = "On-device voice recognition isn't available. You can type your query below."
-            return
-        }
+        // Capture the original locally first. Recognition never gates microphone startup.
         ChatVoicePlaybackCoordinator.pauseAll()
         await audio.record()
         guard generation == token else { return }
@@ -74,6 +63,13 @@ final class OracleVoiceInput {
 
     private func transcribe(_ url: URL) async throws -> String {
         let token = generation
+        var status = SFSpeechRecognizer.authorizationStatus()
+        if status == .notDetermined {
+            status = await withCheckedContinuation { reply in
+                SFSpeechRecognizer.requestAuthorization { reply.resume(returning: $0) }
+            }
+        }
+        guard generation == token, !Task.isCancelled, status == .authorized else { throw OracleSpeechError.unavailable }
         guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
             throw OracleSpeechError.unavailable
         }

@@ -16,7 +16,9 @@ test('session has the selected voice and style without profile history or remote
   assert.equal(value.audio.output.voice, 'ripple');
   assert.deepEqual(value.audio.format, { type: 'audio/pcm', rate: 24000 });
   assert.equal(value.store, false);
-  assert.equal(value.input, undefined);
+  assert.equal(value.input.length, 1);
+  assert.equal(value.input[0].role, 'developer');
+  assert.match(value.input[0].content[0].text, /Greet the caller immediately/);
   assert.match(value.instructions, /Australian/);
   assert.match(value.instructions, /confident/);
   assert.deepEqual(value.delegation.responses.tools, []);
