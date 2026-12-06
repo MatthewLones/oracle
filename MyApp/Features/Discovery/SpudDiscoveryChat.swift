@@ -153,7 +153,7 @@ struct DiscoveryBrowserDrawer: View {
                                            onLeft: {
                             withAnimation { if outgoing { model.revoke(entry.id) } else { model.decline(entry.id) } }
                             feedback += 1
-                        }, onRight: { model.approve(entry.id); store.connectionPoke = ConnectionPoke(seed: entry.seed); feedback += 1; path.append(.entry(entry.id, true)) })
+                        }, onRight: { model.approve(entry.id); feedback += 1; path.append(.entry(entry.id, true)) })
                             .modifier(DiscoveryScrollArrival(index: index)).id(entry.id)
                     }
                     if entries.isEmpty {

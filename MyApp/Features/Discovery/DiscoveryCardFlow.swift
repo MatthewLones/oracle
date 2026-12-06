@@ -140,7 +140,7 @@ struct DiscoveryCardFlow: View {
                 HStack(spacing: 12) {
                     Button("Decline") { model.decline(entryID) }
                         .buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.decline")
-                    Button("Approve") { model.approve(entryID); store.connectionPoke = ConnectionPoke(seed: entry.seed); feedback += 1; if model.entry(entryID)?.isReady == true { flipToGift() } }
+                    Button("Approve") { model.approve(entryID); feedback += 1; if model.entry(entryID)?.isReady == true { flipToGift() } }
                         .buttonStyle(OutlineButtonStyle()).accessibilityIdentifier("discovery.approve")
                 }
             } else {

@@ -459,6 +459,7 @@ final class OracleProfileUITests: XCTestCase {
         card.swipeRight()
         XCTAssertTrue(app.buttons["discovery.unwrap"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Ready to unwrap"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["discovery.poke.sent"].firstMatch.exists)
         capture(app, "Oracle Personal Wrapped Note")
     }
     func testSavedCallsHaveAudioButNoVisibleTranscript() {

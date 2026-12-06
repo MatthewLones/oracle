@@ -172,7 +172,7 @@ import XCTest
             let scroll = try XCTUnwrap(subviews(UIScrollView.self, in: view).first)
             XCTAssertGreaterThan(scroll.contentSize.height, view.bounds.height * 1.7)
         }
-        let card = UIHostingController(rootView: DiscoveryPreviewCard(seed: 0, story: model.foundEntries[0].story))
+        let card = UIHostingController(rootView: DiscoveryPreviewCard(seed: 0, story: model.foundEntries[0].story).environment(isolatedStore()))
         let width = UIScreen.main.bounds.width - 56
         let cardHeight = card.sizeThatFits(in: CGSize(width: width, height: 2000)).height
         XCTAssertGreaterThan(cardHeight, 120)
@@ -188,6 +188,10 @@ import XCTest
             XCTAssertGreaterThan(scroll.contentOffset.y, before + 200)
             capture(view, name: "Phone Found You after scrolling")
         }
+        let outgoing = isolatedStore()
+        outgoing.connectionPoke = ConnectionPoke(seed: 0)
+        try await render(DiscoveryBrowserDrawer(model: model, mode: .search, onMessage: { _ in })
+            .environment(outgoing), name: "Phone Outgoing Poke Spacing") { _ in }
     }
 
     func testMapFillsThePhoneContentAreaAndCanZoom() async throws {

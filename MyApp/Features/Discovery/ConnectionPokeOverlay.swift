@@ -16,7 +16,7 @@ struct ConnectionPokeOverlay: ViewModifier {
                     Image(systemName: "paperplane.fill").font(.system(size: 12))
                 }.foregroundStyle(DiscoveryStyle.forest).padding(.horizontal, 15).padding(.vertical, 10)
                     .background(.white, in: Capsule()).overlay(Capsule().stroke(JournalStyle.line, lineWidth: 0.7))
-                    .shadow(color: .black.opacity(0.1), radius: 12, y: 5).padding(.top, 8)
+                    .shadow(color: .black.opacity(0.1), radius: 12, y: 5).padding(.top, 20)
                     .transition(.move(edge: .top).combined(with: .opacity)).allowsHitTesting(false)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Poke sent to \(DiscoveryAvatarCatalog.name(seed: poke.seed))")
