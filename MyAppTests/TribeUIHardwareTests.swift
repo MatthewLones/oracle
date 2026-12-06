@@ -8,10 +8,18 @@ import XCTest
 /// an isolated store; the owner's journal, preferences and decisions are not edited.
 /// Native scroll offsets exercise layout on hardware, not a person's finger gesture.
 @MainActor final class TribeUIHardwareTests: XCTestCase {
+    private var previousIdleTimerDisabled = false
+
     override func setUpWithError() throws {
         #if targetEnvironment(simulator)
         throw XCTSkip("These screen checks are intended for the physical iPhone.")
         #endif
+        previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+    }
+
+    override func tearDownWithError() throws {
+        UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
     }
 
     private func isolatedStore() -> AppStore {
@@ -22,8 +30,9 @@ import XCTest
 
     private func render<Content: View>(_ content: Content, name: String,
                                      inspect: (UIView) async throws -> Void) async throws {
-        let window = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows).first(where: \.isKeyWindow))
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        let window = try XCTUnwrap(windows.first(where: \.isKeyWindow)
+            ?? windows.first { !$0.isHidden && $0.windowLevel == .normal && $0.rootViewController != nil })
         let scene = try XCTUnwrap(window.windowScene)
         let testWindow = UIWindow(windowScene: scene)
         testWindow.frame = window.bounds
@@ -36,6 +45,8 @@ import XCTest
         defer {
             host.willMove(toParent: nil); host.view.removeFromSuperview(); host.removeFromParent()
             testWindow.isHidden = true
+            testWindow.rootViewController = nil
+            testWindow.windowScene = nil
             window.makeKeyAndVisible()
         }
         host.view.setNeedsLayout(); host.view.layoutIfNeeded()
@@ -46,7 +57,7 @@ import XCTest
 
     private func capture(_ view: UIView, name: String) {
         let image = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
-            view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
         }
         let attachment = XCTAttachment(image: image)
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
