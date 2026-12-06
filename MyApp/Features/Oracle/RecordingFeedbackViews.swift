@@ -15,19 +15,16 @@ struct RecordingSaveAnchors: PreferenceKey {
     }
 }
 
-struct RecordingFocusBackground: View {
+/// One continuous, faint edge shadow, including the status and tab-bar areas.
+struct OracleEdgeVignette: View {
     let focused: Bool
     var body: some View {
         GeometryReader { geometry in
-            ZStack {
-                JournalStyle.background
-                Color(red: 0.075, green: 0.09, blue: 0.08).opacity(focused ? 0.92 : 0)
-                RadialGradient(colors: [.clear, .black.opacity(0.7)], center: UnitPoint(x: 0.5, y: 0.4),
-                    startRadius: 75, endRadius: max(geometry.size.width, geometry.size.height) * 0.7)
-                    .opacity(focused ? 1 : 0)
-            }
-        }.ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
-            .animation(.easeInOut(duration: 0.32), value: focused)
+            Rectangle().fill(.white)
+                .colorEffect(ShaderLibrary.oracleEdgeVignette(.float2(geometry.size)))
+        }.ignoresSafeArea().opacity(focused ? 1 : 0).allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .animation(.easeInOut(duration: 0.35), value: focused)
     }
 }
 

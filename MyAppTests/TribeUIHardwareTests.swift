@@ -150,9 +150,11 @@ import XCTest
         try await render(HomeView(model: model).environment(store), name: "Oracle phone Home") { view in
             XCTAssertGreaterThan(view.bounds.height, 500)
         }
-        try await render(FriendsDiscoveryView(model: model).environment(store), name: "Oracle phone Discover") { view in
-            let scroll = try XCTUnwrap(subviews(UIScrollView.self, in: view).first)
-            XCTAssertLessThan(scroll.contentSize.height, view.bounds.height * 1.2)
+        try await render(DiscoverHome(model: model, pilePresentation: DiscoveryPilePresentation(), open: { _ in }).environment(store), name: "Oracle phone Discover") { view in
+            let scroll = try XCTUnwrap(subviews(UIScrollView.self, in: view).first { $0.bounds.height > 300 && $0.contentSize.height > $0.bounds.height * 1.7 })
+            scroll.setContentOffset(CGPoint(x: 0, y: scroll.bounds.height), animated: false)
+            try await Task.sleep(for: .milliseconds(300))
+            capture(view, name: "Oracle phone snapped discovery prompt")
         }
     }
 

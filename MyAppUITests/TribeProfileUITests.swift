@@ -56,9 +56,11 @@ final class OracleProfileUITests: XCTestCase {
     func testOrdinaryRecordingGetsSavedAcknowledgementAndPoints() {
         let app = launch(["--capture-fixture-audio"])
         let orb = app.buttons["oracle.record"]
+        let initialButtonY = app.buttons["home.capture.video"].frame.midY
         orb.tap()
         expectation(for: NSPredicate(format: "value == %@", "Recording"), evaluatedWith: orb)
         waitForExpectations(timeout: 5)
+        XCTAssertLessThan(app.buttons["home.capture.video"].frame.midY, initialButtonY - 20)
         capture(app, "Oracle Recording Focus")
         orb.tap()
         XCTAssertTrue(app.staticTexts["Saved to profile"].waitForExistence(timeout: 4))
@@ -155,13 +157,47 @@ final class OracleProfileUITests: XCTestCase {
         capture(app, "Oracle Friends Rolodex")
         app.scrollViews["friends.rolodex"].swipeRight()
         app.buttons["discovery.search"].tap()
+        let foundOrb = app.buttons["discovery.orb"].waitForExistence(timeout: 5)
+        capture(app, "Oracle Discovery Search Position")
+        if !foundOrb { print(app.debugDescription) }
+        XCTAssertTrue(foundOrb)
+        capture(app, "Oracle Discovery Prompt Orb")
+        app.buttons["discovery.orb.chat"].tap()
         let prompt = app.textFields["discovery.prompt"]
         XCTAssertTrue(prompt.waitForExistence(timeout: 5))
         prompt.tap(); prompt.typeText("A friend to go on long walks with")
         app.buttons["oracle.submit"].tap()
-        let candidate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.candidate.")).firstMatch
+        XCTAssertTrue(app.otherElements["oracle.thinking"].waitForExistence(timeout: 5))
+        capture(app, "Oracle Discovery Loading")
+        let candidate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.candidate.candidate-")).firstMatch
         XCTAssertTrue(candidate.waitForExistence(timeout: 10))
         capture(app, "Oracle Discovery Search")
+        let firstID = candidate.identifier
+        candidate.swipeLeft()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons[firstID])
+        waitForExpectations(timeout: 5)
+        let next = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.candidate.candidate-")).firstMatch
+        let secondID = next.identifier
+        next.swipeRight()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons[secondID])
+        waitForExpectations(timeout: 5)
+    }
+    func testDiscoveryPromptSnapsBelowPilesAndBack() {
+        let app = launch()
+        app.buttons["tab.friends"].tap()
+        dismissNotice(app)
+        let scroll = app.scrollViews["discovery.home.scroll"]
+        scroll.swipeUp()
+        let orb = app.buttons["discovery.orb"]
+        XCTAssertTrue(orb.waitForExistence(timeout: 5))
+        XCTAssertTrue(orb.isHittable)
+        let chat = app.buttons["discovery.orb.chat"]
+        XCTAssertTrue(chat.isHittable)
+        XCTAssertGreaterThan(chat.frame.midX, orb.frame.midX)
+        XCTAssertLessThan(chat.frame.midY, orb.frame.midY)
+        capture(app, "Oracle Snapped Discovery Orb")
+        scroll.swipeDown()
+        XCTAssertTrue(app.buttons["discovery.pile.incoming"].isHittable)
     }
     func testDiscoveryUnwrapShowsProfileCardAndActivityWithoutBook() {
         let app = launch()

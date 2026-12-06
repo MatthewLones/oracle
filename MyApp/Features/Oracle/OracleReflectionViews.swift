@@ -23,22 +23,20 @@ struct OracleQuestionList: View {
     var onSelect: (ReflectionQuestion) -> Void
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    private var answered: Set<String> {
-        QuestionMasterLibrary.answeredIDs(ownerID: store.me.id, photos: store.state.seed.photos, contexts: store.state.tribe.posts)
-            .union(store.reflections.snapshot(for: store.me.id).answeredIDs)
-    }
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 10) {
-                ForEach(QuestionMasterLibrary.available(answeredIDs: answered)) { question in
-                    Button {
+                ForEach(store.availableReflectionQuestions) { question in
+                    ArcSwipeCard(onSwipe: { _ in store.reflections.reject(ownerID: store.me.id, questionID: question.id) }) {
+                      Button {
                         OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
                         onSelect(question); dismiss()
                     } label: {
                         Text(question.text).font(JournalStyle.heading(25)).tracking(-0.4)
                             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                             .padding(22).background(JournalStyle.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 24))
-                    }.buttonStyle(.plain).accessibilityIdentifier("questions.card.\(question.id)")
+                      }.buttonStyle(.plain).accessibilityIdentifier("questions.card.\(question.id)")
+                    }.id(question.id)
                 }
             }.padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 24)
         }.scrollIndicators(.hidden).background(JournalStyle.background)

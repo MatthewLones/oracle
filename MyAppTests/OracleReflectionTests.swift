@@ -27,6 +27,25 @@ import XCTest
         XCTAssertNil(progress.complete(ownerID: "evan", questionID: "missing", answerID: "unknown", text: "An answer"))
         XCTAssertEqual(progress.snapshot(for: "evan").points, 0)
     }
+    func testRejectedQuestionsPersistPerAccountWithoutEarningPointsOrUnlockingFollowups() throws {
+        let root = folder()
+        let progress = ReflectionJournal(directory: root)
+        XCTAssertTrue(progress.reject(ownerID: "evan", questionID: "small-moment"))
+        let restored = ReflectionJournal(directory: root)
+        XCTAssertEqual(restored.snapshot(for: "evan").rejectedIDs, ["small-moment"])
+        XCTAssertTrue(restored.snapshot(for: "matt").rejectedIDs.isEmpty)
+        XCTAssertTrue(restored.snapshot(for: "evan").answeredIDs.isEmpty)
+        XCTAssertEqual(restored.snapshot(for: "evan").points, 0)
+        let store = AppStore(persistenceURL: root.appending(path: "state.json"), seed: AppStore.loadSeed())
+        XCTAssertTrue(store.reflections.reject(ownerID: store.me.id, questionID: "small-moment"))
+        XCTAssertFalse(store.availableReflectionQuestions.contains { ["small-moment", "small-moment-meaning"].contains($0.id) })
+    }
+    func testOlderReflectionProgressLoadsWithoutARejectionField() throws {
+        let original = Data("{\"ownerID\":\"evan\",\"awards\":[],\"textAnswers\":[]}".utf8)
+        let decoded = try AppStore.decoder().decode(ReflectionSnapshot.self, from: original)
+        XCTAssertEqual(decoded.ownerID, "evan")
+        XCTAssertTrue(decoded.rejectedIDs.isEmpty)
+    }
     func testSevenTierBoundariesAndProgressAreBounded() {
         XCTAssertEqual(ReflectionTier.all.count, 7)
         XCTAssertEqual(ReflectionTier.current(points: 99).name, "Seed")

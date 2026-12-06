@@ -5,6 +5,7 @@ struct OracleVoiceOrb: View {
     var activity: Double = 0
     var active = true
     var recording = false
+    var discovery = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var epoch = Date()
@@ -15,7 +16,7 @@ struct OracleVoiceOrb: View {
                 let level = reduceMotion ? 0 : min(1, max(0, activity * 1.5))
                 Rectangle().fill(.white)
                     .colorEffect(ShaderLibrary.oracleVoiceOrb(.float2(geometry.size),
-                        .float(reduceMotion ? 0 : timeline.date.timeIntervalSince(epoch)), .float(level)))
+                        .float(reduceMotion ? 0 : timeline.date.timeIntervalSince(epoch)), .float(level), .float(discovery ? 1 : 0)))
                     .scaleEffect(x: 1 + level * 0.075, y: 1 - level * 0.035)
                     .offset(y: -level * 4)
                     .animation(.interactiveSpring(response: 0.12, dampingFraction: 0.63), value: level)

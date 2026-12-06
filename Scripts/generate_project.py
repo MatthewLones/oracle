@@ -5,8 +5,6 @@ Run after adding/removing Swift source files. No XcodeGen or package dependencie
 from pathlib import Path
 import hashlib
 import json
-import struct
-import zlib
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -222,29 +220,7 @@ workspace = PROJECT / "project.xcworkspace"
 workspace.mkdir(exist_ok=True)
 (workspace / "contents.xcworkspacedata").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<Workspace version="1.0"><FileRef location="self:"/></Workspace>\n')
 
-# A code-drawn notebook glyph; Apple applies the final app-icon corner mask.
-assets = ROOT / "MyApp/Resources/Assets.xcassets"
-icon = assets / "AppIcon.appiconset"
-icon.mkdir(parents=True, exist_ok=True)
-(assets / "Contents.json").write_text(json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2))
-(icon / "Contents.json").write_text(json.dumps({"images": [{"filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}], "info": {"author": "xcode", "version": 1}}, indent=2))
-rows = []
-for y in range(1024):
-    row = bytearray()
-    for x in range(1024):
-        left = 255 <= x < 373 and 245 <= y < 779
-        right = 414 <= x < 769 and 245 <= y < 779
-        cutout = 460 <= x < 713 and ((355 <= y < 390) or (470 <= y < 505) or (585 <= y < 620))
-        row.extend((250, 248, 242) if (left or right) and not cutout else (15, 15, 15))
-    rows.append(b"\0" + row)
-
-
-def chunk(kind, data):
-    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-
-
-png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1024, 1024, 8, 2, 0, 0, 0))
-png += chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
-(icon / "AppIcon.png").write_bytes(png)
+# The checked-in icon is rendered from the app's orb by generate_orb_icon.swift.
+# Project regeneration must preserve that artwork.
 print(f"Generated {PROJECT.name}: {len(app_sources)} app sources, 2 test targets, bundled font and media.")
 

@@ -45,8 +45,19 @@ struct ReflectionSnapshot: Codable {
     let ownerID: String
     var awards: [ReflectionAward] = []
     var textAnswers: [ReflectionTextAnswer] = []
+    var rejectedIDs: Set<String> = []
     var points: Int { awards.reduce(0) { $0 + $1.points } }
     var answeredIDs: Set<String> { Set(awards.compactMap(\.questionID)) }
+
+    init(ownerID: String) { self.ownerID = ownerID }
+    private enum CodingKeys: String, CodingKey { case ownerID, awards, textAnswers, rejectedIDs }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        ownerID = try values.decode(String.self, forKey: .ownerID)
+        awards = try values.decodeIfPresent([ReflectionAward].self, forKey: .awards) ?? []
+        textAnswers = try values.decodeIfPresent([ReflectionTextAnswer].self, forKey: .textAnswers) ?? []
+        rejectedIDs = try values.decodeIfPresent(Set<String>.self, forKey: .rejectedIDs) ?? []
+    }
 }
 
 /// Local demo progress. The backend will replace the point heuristic with answer evaluation.
@@ -68,6 +79,20 @@ final class ReflectionJournal {
     }
     func snapshot(for ownerID: String) -> ReflectionSnapshot { accounts[ownerID] ?? ReflectionSnapshot(ownerID: ownerID) }
     func acknowledge(_ award: ReflectionAward) { if latestAward?.id == award.id { latestAward = nil } }
+    @discardableResult
+    func reject(ownerID: String, questionID: String) -> Bool {
+        guard QuestionMasterLibrary.question(questionID) != nil else { return false }
+        var value = snapshot(for: ownerID)
+        value.rejectedIDs.insert(questionID)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+            let key = ownerID.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? UUID().uuidString
+            try encoder.encode(value).write(to: directory.appending(path: key + ".json"), options: .atomic)
+            accounts[ownerID] = value; errorMessage = nil
+            return true
+        } catch { errorMessage = "Couldn't dismiss this question. Try again."; return false }
+    }
     #if DEBUG && targetEnvironment(simulator)
     func resetPreview() {
         try? FileManager.default.removeItem(at: directory)
@@ -100,6 +125,15 @@ final class ReflectionJournal {
             accounts[ownerID] = value; latestAward = award; errorMessage = nil
             return award
         } catch { errorMessage = "Couldn't save reflection progress. Try again."; return nil }
+    }
+}
+
+@MainActor extension AppStore {
+    var availableReflectionQuestions: [ReflectionQuestion] {
+        let progress = reflections.snapshot(for: me.id)
+        let answered = QuestionMasterLibrary.answeredIDs(ownerID: me.id, photos: state.seed.photos, contexts: state.tribe.posts)
+            .union(progress.answeredIDs)
+        return QuestionMasterLibrary.available(answeredIDs: answered).filter { !progress.rejectedIDs.contains($0.id) }
     }
 }
 

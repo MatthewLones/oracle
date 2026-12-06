@@ -39,8 +39,10 @@ struct OracleDrawer: View {
         }
         .accessibilityIdentifier("oracle.drawer")
         .sensoryFeedback(.success, trigger: feedback) { _, _ in store.state.hapticsEnabled }
-        .onAppear { model.prepareOracleForOpening() }
-        .onDisappear { voice.cancel() }
+        .onAppear { model.prepareOracleForOpening(); store.oracleFocused = model.oracleStage == .thinking }
+        .onDisappear { voice.cancel(); store.oracleFocused = false }
+        .onChange(of: model.oracleStage) { _, stage in store.oracleFocused = stage == .thinking }
+        .overlay { OracleEdgeVignette(focused: model.oracleStage == .thinking) }
         .onChange(of: scenePhase) { _, phase in
             // A system permission alert briefly makes the scene inactive.
             // Let that pending request return its grant/denial to the drawer.
@@ -49,7 +51,7 @@ struct OracleDrawer: View {
         .task(id: model.oracleStage) {
             guard model.oracleStage == .thinking else { return }
             do {
-                try await Task.sleep(for: .milliseconds(reduceMotion ? 350 : 1400))
+                try await Task.sleep(for: .milliseconds(reduceMotion ? 350 : 2100))
                 try Task.checkCancellation()
                 withAnimation(reduceMotion ? nil : .smooth(duration: 0.4)) { model.finishOracleSearch() }
             } catch {
@@ -182,46 +184,51 @@ struct OracleDrawer: View {
     }
 
     private var thinking: some View {
-        VStack(spacing: 26) {
+        VStack(spacing: 20) {
             Spacer()
-            OracleOrb(size: 190, active: true)
-            Text(model.oracleSubmittedQuery).font(.subheadline).foregroundStyle(.secondary)
+            DiscoverySearchAnimation()
+            Text(model.oracleSubmittedQuery).font(JournalStyle.heading(24)).tracking(-0.3)
                 .multilineTextAlignment(.center).lineLimit(5)
-            ProgressView().tint(DiscoveryStyle.green)
             Spacer()
-            Button("Edit query") { model.oracleStage = .review }.buttonStyle(.plain).font(.subheadline)
         }.padding(28).frame(maxWidth: .infinity).accessibilityIdentifier("oracle.thinking")
     }
 
     private var results: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(model.oracleSubmittedQuery).font(.subheadline).foregroundStyle(.secondary)
-                }.padding(.bottom, 4)
-                ForEach(Array(model.oracleResults.enumerated()), id: \.element.id) { index, candidate in
-                    VStack(spacing: 14) {
-                        Button { path.append(candidate) } label: {
-                            DiscoveryPreviewCard(seed: candidate.seed, story: candidate.story, interactive: true)
-                        }.buttonStyle(.plain).accessibilityLabel("Review possible connection \(index + 1)")
-                            .accessibilityIdentifier("discovery.candidate.\(candidate.id)")
-                        candidateActions(candidate, returnToResults: false)
+            VStack(spacing: 28) {
+                Text(model.oracleSubmittedQuery).font(JournalStyle.heading(27)).tracking(-0.4)
+                    .multilineTextAlignment(.center).padding(.horizontal, 12)
+                ZStack {
+                    ForEach(Array(model.oracleResults.prefix(3).enumerated()).reversed(), id: \.element.id) { index, candidate in
+                        if index == 0 {
+                            ArcSwipeCard(leftSymbol: "xmark", rightSymbol: "checkmark", leftLabel: "Pass", rightLabel: "Approve", onSwipe: { right in
+                                let saved = right ? model.reachOut(to: candidate) != nil : model.pass(candidate)
+                                if saved { feedback += 1 }
+                                return saved
+                            }) {
+                                Button { path.append(candidate) } label: {
+                                    DiscoveryPreviewCard(seed: candidate.seed, story: candidate.story)
+                                        .shadow(color: .black.opacity(0.06), radius: 16, y: 7)
+                                }.buttonStyle(.plain).accessibilityLabel("Review possible connection")
+                                    .accessibilityIdentifier("discovery.candidate.\(candidate.id)")
+                            }.id(candidate.id)
+                        } else {
+                            DiscoveryPreviewCard(seed: candidate.seed, story: candidate.story)
+                                .scaleEffect(1 - CGFloat(index) * 0.045).offset(y: CGFloat(index) * 13)
+                                .rotationEffect(.degrees(index == 1 ? -3 : 3)).allowsHitTesting(false).accessibilityHidden(true)
+                        }
                     }
-                    .modifier(DiscoveryScrollArrival(index: index))
-                }
-                if model.oracleResults.isEmpty {
-                    ContentUnavailableView("You've reviewed everyone", systemImage: "checkmark.circle",
-                        description: Text(""))
-                        .padding(.vertical, 20).accessibilityIdentifier("oracle.results.complete")
+                }.padding(.bottom, 20)
+                if let candidate = model.oracleResults.first {
+                    candidateActions(candidate, returnToResults: false)
+                    Text("\(model.oracleResults.count)").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        .accessibilityLabel("\(model.oracleResults.count) suggestions remaining")
+                } else {
+                    Image(systemName: "checkmark.circle").font(.system(size: 38, weight: .light)).foregroundStyle(DiscoveryStyle.forest)
+                        .padding(30).accessibilityLabel("You've reviewed everyone").accessibilityIdentifier("oracle.results.complete")
                 }
                 if let error = model.persistenceError { Text(error).font(.footnote).foregroundStyle(.red) }
-                Button {
-                    model.newOracleQuery()
-                } label: { Label("New search", systemImage: "arrow.clockwise") }
-                    .buttonStyle(DiscoveryNeutralButton()).accessibilityIdentifier("oracle.new-search")
-                Button("Done for now") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
-                    .buttonStyle(.plain).accessibilityIdentifier("oracle.results.done")
-            }.padding(22).padding(.bottom, 20)
+            }.padding(24).padding(.top, 12).padding(.bottom, 20)
         }.scrollIndicators(.hidden).accessibilityIdentifier("oracle.results")
     }
 

@@ -13,7 +13,7 @@ final class QuestionMasterUITests: XCTestCase {
         return app
         #endif
     }
-    func testPlainQuestionListQueuesAndRightSwipeClearsWithoutAnswering() throws {
+    func testQuestionCardsRejectInBothDirectionsAndUpdateTheCount() throws {
         let app = try launch()
         app.buttons["home.questions"].tap()
         XCTAssertFalse(app.buttons["questions.category.People"].exists)
@@ -28,7 +28,16 @@ final class QuestionMasterUITests: XCTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: selected)
         waitForExpectations(timeout: 5)
         app.buttons["home.questions"].tap()
-        XCTAssertTrue(app.buttons["questions.card.small-moment"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["questions.card.small-moment"].exists)
+        XCTAssertFalse(app.buttons["questions.card.small-moment-meaning"].exists)
+        let next = app.buttons["questions.card.feel-yourself"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        next.swipeLeft()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: next)
+        waitForExpectations(timeout: 5)
+        app.swipeDown()
+        let count = app.buttons["home.questions"].value as? String
+        XCTAssertEqual(count, "13 questions available")
     }
     func testCancellingTextAnswerKeepsQuestionAvailable() throws {
         let app = try launch()

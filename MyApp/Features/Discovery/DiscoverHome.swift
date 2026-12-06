@@ -4,18 +4,29 @@ struct DiscoverHome: View {
     let model: DiscoveryModel
     let pilePresentation: DiscoveryPilePresentation
     let open: (DiscoveryDrawer) -> Void
+    var searchRequest = 0
+    var interactionActive = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var openingTask: Task<Void, Never>?
+    @State private var page: Int? = 0
 
     var body: some View {
         GeometryReader { geometry in
             ScrollView(.vertical) {
-                VStack(spacing: 12) {
-                    pile(title: "Found You", kind: .incoming) { present(.incoming) }
-                    pile(title: "Waiting On", kind: .outgoing) { present(.outgoing) }
-                }.padding(.horizontal, 22).padding(.vertical, 16)
-                    .frame(minHeight: geometry.size.height)
-            }.scrollIndicators(.hidden).accessibilityIdentifier("discovery.home.scroll")
+                LazyVStack(spacing: 0) {
+                    VStack(spacing: 12) {
+                        pile(title: "Found You", kind: .incoming) { present(.incoming) }
+                        pile(title: "Waiting On", kind: .outgoing) { present(.outgoing) }
+                    }.padding(.horizontal, 22).padding(.vertical, 16)
+                        .frame(height: geometry.size.height).id(0)
+                    DiscoveryPromptOrb(model: model, openText: { open(.prompt) }, openResults: { open(.search) }, active: page == 1 && interactionActive)
+                        .frame(height: geometry.size.height).id(1)
+                }.scrollTargetLayout()
+            }.scrollIndicators(.hidden).scrollTargetBehavior(.paging).scrollPosition(id: $page)
+                .accessibilityIdentifier("discovery.home.scroll")
+                .onChange(of: searchRequest, initial: true) { _, request in
+                    if request > 0 { withAnimation(.spring(duration: 0.45)) { page = 1 } }
+                }
                 .onAppear { model.replenishDemoConnections() }
                 .onDisappear { openingTask?.cancel(); pilePresentation.cancelPendingLaunch() }
         }

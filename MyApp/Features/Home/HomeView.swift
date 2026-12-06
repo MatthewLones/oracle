@@ -13,7 +13,6 @@ struct HomeView: View {
     @State private var sheet: HomeOracleSheet?
     @State private var pendingReward: ReflectionAward?
     @State private var visible = false
-    @State private var questionOffset: CGFloat = 0
     @State private var rewardTask: Task<Void, Never>?
     private var busy: Bool { call.isBusy || memo.isBusy }
 
@@ -25,7 +24,7 @@ struct HomeView: View {
                     let diameter = max(180, min(300, geometry.size.width - 70))
                     ZStack {
                         Button { memo.toggle(store: store, question: selectedQuestion) } label: {
-                            OracleVoiceOrb(activity: call.isBusy ? call.activity : memo.audio.level, active: visible, recording: busy)
+                            OracleVoiceOrb(activity: call.isBusy ? call.activity : memo.audio.level, active: visible && sheet == nil, recording: busy)
                                 .frame(width: diameter, height: diameter).contentShape(Circle())
                         }.buttonStyle(.plain).disabled(call.isBusy || memo.saving)
                             .accessibilityLabel(memo.isBusy ? "Save audio recording" : "Record audio")
@@ -43,9 +42,11 @@ struct HomeView: View {
                                 OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
                                 sheet = .camera(selectedQuestion)
                             }.disabled(busy).accessibilityIdentifier("home.capture.video")
-                        }.frame(width: min(350, geometry.size.width - 32), height: diameter - 15, alignment: .top)
+                        }.frame(width: min(350, geometry.size.width - 32))
+                            .offset(y: -diameter * 0.43 - (busy ? 34 : 0))
+                            .animation(.spring(duration: 0.28, bounce: 0.08), value: busy)
 
-                    }.frame(maxWidth: .infinity).frame(height: diameter + 24)
+                    }.frame(maxWidth: .infinity).frame(height: diameter + 86)
                     HStack(spacing: 7) {
                         if memo.audio.isRecording {
                             Circle().fill(.red).frame(width: 6, height: 6)
@@ -53,37 +54,36 @@ struct HomeView: View {
                         } else if call.phase == .active {
                             Image(systemName: "phone.fill").font(.system(size: 11)).foregroundStyle(DiscoveryStyle.forest)
                         } else if memo.isBusy || call.phase == .connecting || call.phase == .saving { ProgressView().controlSize(.small) }
-                    }.frame(height: 16).foregroundStyle(busy ? Color.white : Color.primary).accessibilityIdentifier("oracle.recording.state")
+                    }.frame(height: 16).foregroundStyle(Color.primary).accessibilityIdentifier("oracle.recording.state")
                     if let question = selectedQuestion {
-                        Button { sheet = .text(question) } label: {
-                            HStack(alignment: .top, spacing: 13) {
-                                Text(question.text).font(JournalStyle.heading(25)).tracking(-0.5).multilineTextAlignment(.leading)
-                                Image(systemName: "pencil").font(.system(size: 15)).padding(.top, 5).foregroundStyle(.secondary)
-                            }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(JournalStyle.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 24))
-                        }.buttonStyle(.plain).padding(.horizontal, 24).disabled(busy)
-                            .accessibilityIdentifier("oracle.selected-question")
-                            .offset(x: questionOffset).opacity(busy ? 0.3 : max(0.1, 1 - Double(questionOffset / 260)))
-                            .highPriorityGesture(DragGesture(minimumDistance: 14)
-                                .onChanged { value in
-                                    if !busy, value.translation.width > abs(value.translation.height) { questionOffset = max(0, value.translation.width) }
-                                }.onEnded { value in
-                                    withAnimation(.spring(duration: 0.23)) {
-                                        if !busy, value.translation.width > 85, value.translation.width > abs(value.translation.height) * 1.5 {
-                                            selectedQuestion = nil
-                                            OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
-                                        }
-                                        questionOffset = 0
-                                    }
-                                })
+                        ArcSwipeCard(onSwipe: { _ in
+                            guard store.reflections.reject(ownerID: store.me.id, questionID: question.id) else { return false }
+                            selectedQuestion = nil
+                            return true
+                        }) {
+                            Button { sheet = .text(question) } label: {
+                                HStack(alignment: .top, spacing: 13) {
+                                    Text(question.text).font(JournalStyle.heading(25)).tracking(-0.5).multilineTextAlignment(.leading)
+                                    Image(systemName: "pencil").font(.system(size: 15)).padding(.top, 5).foregroundStyle(.secondary)
+                                }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(JournalStyle.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 24))
+                            }.buttonStyle(.plain).accessibilityIdentifier("oracle.selected-question")
+                        }.id(question.id).padding(.horizontal, 24).disabled(busy).opacity(busy ? 0.7 : 1)
                     }
                     OracleRoundButton(symbol: "list.bullet.rectangle", label: "Questions", size: 54) {
                         OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled); sheet = .questions
                     }.disabled(busy).accessibilityIdentifier("home.questions")
+                        .accessibilityValue("\(store.availableReflectionQuestions.count) questions available")
+                        .overlay(alignment: .topTrailing) {
+                            Text("\(store.availableReflectionQuestions.count)").font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                                .foregroundStyle(.white).frame(minWidth: 21, minHeight: 21)
+                                .background(DiscoveryStyle.forest, in: Circle()).offset(x: 5, y: -3)
+                                .accessibilityHidden(true)
+                        }
                     Spacer(minLength: 28)
                 }.frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }.scrollIndicators(.hidden)
-        }.background { RecordingFocusBackground(focused: busy) }
+        }.background(JournalStyle.background)
             .onAppear { visible = true; receiveAward(); presentRewardIfReady() }
             .onDisappear { visible = false; store.oracleFocused = false; rewardTask?.cancel(); rewardTask = nil; memo.finish(); call.end() }
             .onChange(of: scenePhase) { _, phase in if phase == .background { memo.finish(); call.end() } }

@@ -2,6 +2,13 @@
 #include <metal_stdlib>
 using namespace metal;
 
+[[ stitchable ]] half4 oracleEdgeVignette(float2 position, half4 inputColor, float2 size) {
+  float2 edge = min(position, size - position);
+  float distance = min(edge.x, edge.y);
+  float shadow = exp(-max(0.0, distance) / 38.0) * 0.075;
+  return half4(0.0, 0.0, 0.0, half(shadow));
+}
+
 float oracleHash(float3 p) {
   p = fract(p * 0.1031);
   p += dot(p, p.yzx + 33.33);
@@ -19,11 +26,11 @@ float oracleNoise(float3 p) {
 float oracleFbm(float3 p) {
   return oracleNoise(p) * 0.57 + oracleNoise(p * 2.03 + 7.2) * 0.28 + oracleNoise(p * 4.07 + 3.1) * 0.15;
 }
-[[ stitchable ]] half4 oracleVoiceOrb(float2 position, half4 inputColor, float2 u_resolution, float u_time, float u_activity) {
+[[ stitchable ]] half4 oracleVoiceOrb(float2 position, half4 inputColor, float2 u_resolution, float u_time, float u_activity, float u_discovery) {
   float2 fragCoord = float2(position.x, u_resolution.y - position.y);
-  const float3 u_base = float3(0.90980392, 0.45882353, 0.30196078);
-  const float3 u_light = float3(1.0, 0.87843137, 0.67450980);
-  const float3 u_dark = float3(0.20392157, 0.41960784, 0.32156863);
+  float3 u_base = mix(float3(0.90980392, 0.45882353, 0.30196078), float3(0.38, 0.48, 0.70), u_discovery);
+  float3 u_light = mix(float3(1.0, 0.87843137, 0.67450980), float3(0.88, 0.91, 1.0), u_discovery);
+  float3 u_dark = mix(float3(0.20392157, 0.41960784, 0.32156863), float3(0.22, 0.25, 0.48), u_discovery);
   float2 p = (fragCoord * 2.0 - u_resolution) / min(u_resolution.x, u_resolution.y);
   float t = u_time * 0.38;
   float angle = atan2(p.y, p.x);

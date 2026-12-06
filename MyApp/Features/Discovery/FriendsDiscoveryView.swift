@@ -3,10 +3,11 @@ import SwiftUI
 enum DiscoveryPileKind: String { case ready, incoming, outgoing }
 
 enum DiscoveryDrawer: Identifiable {
-    case search, ready, incoming, outgoing, options, match(String), notice(String)
+    case search, prompt, ready, incoming, outgoing, options, match(String), notice(String)
     var id: String {
         switch self {
         case .search: "search"
+        case .prompt: "prompt"
         case .ready: "ready"
         case .incoming: "incoming"
         case .outgoing: "outgoing"
@@ -33,13 +34,15 @@ struct FriendsDiscoveryView: View {
     @State private var pilePresentation = DiscoveryPilePresentation()
     @State private var mode = 0
     @State private var pendingMessage: Person?
+    @State private var searchRequest = 0
+    @State private var pendingSearch = false
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 header
                 TabView(selection: $mode) {
-                    DiscoverHome(model: model, pilePresentation: pilePresentation, open: { drawer = $0 }).tag(0)
+                    DiscoverHome(model: model, pilePresentation: pilePresentation, open: { drawer = $0 }, searchRequest: searchRequest, interactionActive: mode == 0 && drawer == nil).tag(0)
                     friends.tag(1)
                 }.tabViewStyle(.page(indexDisplayMode: .never))
             }.toolbar(.hidden, for: .navigationBar)
@@ -49,6 +52,7 @@ struct FriendsDiscoveryView: View {
                 // dismissals never land the cards or reset the source pile.
                 pilePresentation.didDismiss()
                 model.replenishDemoConnections()
+                if pendingSearch { pendingSearch = false; drawer = .search }
                 if let person = pendingMessage {
                     pendingMessage = nil
                     onMessage(person)
@@ -59,6 +63,11 @@ struct FriendsDiscoveryView: View {
                         DiscoveryNoticeSheet(entry: entry) { drawer = .match(id) }
                     } else if case .options = selection {
                         DiscoveryOptionsDrawer(model: model)
+                    } else if case .prompt = selection {
+                        DiscoveryTextPromptSheet(model: model) {
+                            model.reviewOracleQuery()
+                            if model.submitOracleQuery() { pendingSearch = true; drawer = nil }
+                        }
                     } else if case .search = selection {
                         OracleDrawer(model: model) { person in
                             pendingMessage = person
@@ -86,7 +95,7 @@ struct FriendsDiscoveryView: View {
             Spacer(minLength: 0)
             OracleRoundButton(symbol: "magnifyingglass", label: "Find people", size: 50) {
                 OracleFeedback.play(.tap, haptics: store.state.hapticsEnabled)
-                model.prepareOracleForOpening(); drawer = .search
+                mode = 0; searchRequest += 1
             }.accessibilityIdentifier("discovery.search")
         }.padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 9)
     }

@@ -77,6 +77,7 @@ private struct AccountRootView: View {
             }
         }
         .background(JournalStyle.background)
+        .overlay { OracleEdgeVignette(focused: store.oracleFocused) }
         .overlayPreferenceValue(RecordingSaveAnchors.self) { anchors in
             GeometryReader { geometry in
                 if let event = saveCelebration {
@@ -172,8 +173,6 @@ private struct AppTabBar: View {
             }
         }
             .background(JournalStyle.background.ignoresSafeArea(edges: .bottom))
-            .overlay { Color.black.opacity(store.oracleFocused ? 0.7 : 0).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
-            .animation(.easeInOut(duration: 0.32), value: store.oracleFocused)
     }
 
     @ViewBuilder private func tabIcon(_ tab: AppTab) -> some View {
