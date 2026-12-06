@@ -1,0 +1,38 @@
+{
+  "atlasWidth": 2560,
+  "atlasHeight": 1672,
+  "pxPerMetre": 7437.74287412626,
+  "nameCropX": 1644,
+  "nameCropY": 608,
+  "nameCropW": 806,
+  "nameCropH": 255,
+  "nameMargin": 16,
+  "depthM": 0.0004,
+  "shoulderSigmaM": 0.0003,
+  "foilSigmaM": 6e-05,
+  "flatten": 0.85,
+  "supersample": 3,
+  "capHeightFraction": 0.4,
+  "fitWidthFraction": 0.92,
+  "tracking": 0.13,
+  "fontWeight": 620,
+  "pageCenter": [
+    0.0746,
+    0.03477,
+    -0.1125
+  ],
+  "pageWidth": 0.1422,
+  "pageHeight": 0.219,
+  "bookCenter": [
+    0.075,
+    0.019,
+    -0.1125
+  ],
+  "bookSize": [
+    0.15,
+    0.038,
+    0.225
+  ],
+  "openDurationFrames": 60,
+  "fps": 30
+}

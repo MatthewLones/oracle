@@ -1,0 +1,255 @@
+{
+  "currentUserID": "evan",
+  "people": [
+    {
+      "id": "evan",
+      "name": "Evan Johnstone",
+      "username": "johnstone_",
+      "avatar": "Accounts/evan/avatar.jpg",
+      "homebase": "641"
+    },
+    {
+      "id": "tristan",
+      "name": "Tristan",
+      "username": "tristan",
+      "avatar": "Accounts/tristan/avatar.jpg",
+      "homebase": ""
+    },
+    {
+      "id": "jiv",
+      "name": "Jiv",
+      "username": "jiv",
+      "avatar": "Accounts/jiv/avatar.jpg",
+      "homebase": ""
+    },
+    {
+      "id": "juan",
+      "name": "Juan",
+      "username": "juan",
+      "avatar": "Accounts/juan/avatar.jpg",
+      "homebase": ""
+    },
+    {
+      "id": "brett",
+      "name": "Brett",
+      "username": "brett",
+      "avatar": "Accounts/brett/avatar.jpg",
+      "homebase": ""
+    },
+    {
+      "id": "justin",
+      "name": "Justin",
+      "username": "justin",
+      "avatar": "Accounts/justin/avatar.jpg",
+      "homebase": ""
+    },
+    {
+      "id": "liam",
+      "name": "Liam",
+      "username": "liam",
+      "avatar": "Accounts/liam/avatar.jpg",
+      "homebase": ""
+    },
+    {
+      "id": "matt",
+      "name": "Matt",
+      "username": "matt",
+      "avatar": "Accounts/matt/avatar.jpg",
+      "homebase": ""
+    },
+    {
+      "id": "sophie",
+      "name": "Sophie",
+      "username": "sophie",
+      "avatar": "Accounts/sophie/avatar.jpg",
+      "homebase": ""
+    },
+    {
+      "id": "talia",
+      "name": "Talia",
+      "username": "talia",
+      "avatar": "Accounts/talia/avatar.jpg",
+      "homebase": ""
+    }
+  ],
+  "photos": [
+    {
+      "id": "evan-desk",
+      "ownerID": "evan",
+      "filename": "Accounts/evan/Photos/01-desk.jpg",
+      "date": "2026-11-27T14:00:00Z",
+      "location": "Queens, Kingston ON",
+      "kind": "photo"
+    },
+    {
+      "id": "evan-selfie",
+      "ownerID": "evan",
+      "filename": "Accounts/evan/Photos/02-selfie.jpg",
+      "date": "2026-11-27T16:00:00Z",
+      "location": "Queens, Kingston ON",
+      "kind": "photo"
+    },
+    {
+      "id": "evan-closeup",
+      "ownerID": "evan",
+      "filename": "Accounts/evan/Photos/03-closeup.jpg",
+      "date": "2026-11-27T17:00:00Z",
+      "location": "Queens, Kingston ON",
+      "kind": "photo"
+    },
+    {
+      "id": "evan-seated",
+      "ownerID": "evan",
+      "filename": "Accounts/evan/Photos/04-seated.jpg",
+      "date": "2026-11-27T18:00:00Z",
+      "location": "Queens, Kingston ON",
+      "kind": "photo"
+    },
+    {
+      "id": "evan-helmet",
+      "ownerID": "evan",
+      "filename": "Accounts/evan/Photos/05-helmet.jpg",
+      "date": "2026-11-28T18:00:00Z",
+      "location": "Kingston, ON",
+      "kind": "photo"
+    },
+    {
+      "id": "evan-hike",
+      "ownerID": "evan",
+      "filename": "Accounts/evan/Photos/06-hike.jpg",
+      "date": "2026-12-02T18:00:00Z",
+      "location": "Central Frontenac, ON",
+      "kind": "photo"
+    },
+    {
+      "id": "tristan-reflection-2026-12-03",
+      "ownerID": "tristan",
+      "filename": "Accounts/tristan/reflection-2026-12-03.mp4",
+      "date": "2026-12-03T18:00:00Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    },
+    {
+      "id": "jiv-reflection-2026-12-03",
+      "ownerID": "jiv",
+      "filename": "Accounts/jiv/reflection-2026-12-03.mp4",
+      "date": "2026-12-03T19:00:00Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    },
+    {
+      "id": "jiv-reflection-2-2026-12-03",
+      "ownerID": "jiv",
+      "filename": "Accounts/jiv/reflection-2-2026-12-03.mp4",
+      "date": "2026-12-03T20:00:00Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    },
+    {
+      "id": "juan-reflection-2026-12-03",
+      "ownerID": "juan",
+      "filename": "Accounts/juan/reflection-2026-12-03.mp4",
+      "date": "2026-12-03T21:00:00Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    },
+    {
+      "id": "evan-matt-reflection-2026-12-03",
+      "ownerID": "evan",
+      "filename": "Accounts/evan/matt-reflection-2026-12-03.mp4",
+      "date": "2026-12-03T22:00:00Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    },
+    {
+      "id": "tribe-2026-12-brett-reflection",
+      "ownerID": "brett",
+      "filename": "Accounts/brett/brett-reflection.mp4",
+      "date": "2026-12-04T21:23:50Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    },
+    {
+      "id": "tribe-2026-12-evan-note",
+      "ownerID": "evan",
+      "filename": "Accounts/evan/evan-note.mp4",
+      "date": "2026-12-05T05:42:16Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": false
+    },
+    {
+      "id": "tribe-2026-12-justin-gardening",
+      "ownerID": "justin",
+      "filename": "Accounts/justin/justin-gardening.mp4",
+      "date": "2026-12-05T04:59:56Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": false
+    },
+    {
+      "id": "tribe-2026-12-justin-reflection",
+      "ownerID": "justin",
+      "filename": "Accounts/justin/justin-reflection.mp4",
+      "date": "2026-12-05T05:06:47Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    },
+    {
+      "id": "tribe-2026-12-liam-reflection",
+      "ownerID": "liam",
+      "filename": "Accounts/liam/liam-reflection.mp4",
+      "date": "2026-12-04T23:21:03Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    },
+    {
+      "id": "tribe-2026-12-matt-note",
+      "ownerID": "matt",
+      "filename": "Accounts/matt/matt-note.mp4",
+      "date": "2026-12-05T03:53:37Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": false
+    },
+    {
+      "id": "tribe-2026-12-sophie-reflection",
+      "ownerID": "sophie",
+      "filename": "Accounts/sophie/sophie-reflection.mp4",
+      "date": "2026-12-04T23:37:37Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    },
+    {
+      "id": "tribe-2026-12-talia-reflection",
+      "ownerID": "talia",
+      "filename": "Accounts/talia/talia-reflection.mp4",
+      "date": "2026-12-05T00:41:27Z",
+      "location": "",
+      "kind": "video",
+      "isReflection": true
+    }
+  ],
+  "messages": [],
+  "friendIDs": [
+    "tristan",
+    "jiv",
+    "juan",
+    "brett",
+    "justin",
+    "liam",
+    "matt",
+    "sophie",
+    "talia"
+  ],
+  "catalogVersion": 3
+}

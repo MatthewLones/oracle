@@ -1,0 +1,34 @@
+{
+  "triangles": 8224,
+  "mesh_count": 5,
+  "pivot_metres": [
+    -0.09699999999999999,
+    0.0,
+    0.022
+  ],
+  "dimensions_metres": [
+    0.21000000375509265,
+    0.27399998903274536,
+    0.07100000058114528
+  ],
+  "glb_nodes": [
+    "world",
+    "TribeBook",
+    "Spine",
+    "PageBlock",
+    "BackCover",
+    "FrontHinge",
+    "InsideCover",
+    "FrontCover"
+  ],
+  "checks": [
+    "GLB round trip",
+    "USDZ zip integrity",
+    "64-byte member alignment"
+  ],
+  "not_checked": [
+    "OpenUSD parser / usdchecker",
+    "RealityKit import",
+    "iOS GPU timing"
+  ]
+}

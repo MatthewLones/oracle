@@ -1,0 +1,39 @@
+Discovery assets and effect provenance
+
+spud.png: Original PNG supplied by the user, copied without modification.
+
+golf.jpg: Matthew Stephenson, "Green golf course with lush trees", Unsplash.
+https://unsplash.com/photos/green-golf-course-with-lush-trees-DySesBtKC18
+https://unsplash.com/license
+This is an illustrative golf photo, not a photo of Amherstview Golf Club.
+
+Local demo course contact: Amherstview Golf Club, 613 389 5222.
+https://naturallyla.ca/experience/amherstview-golf-club/
+Booking is a non-operational prototype button, as requested.
+
+BorderBeamKit is the unmodified native Libraries.dev package at revision
+a1b5bde2fb00fcecc4143f0f1d516f3bb5e5759a. License: BorderBeamKit.txt.
+
+DiscoveryMosaic adapts the cell grid, cubic easing, soft threshold dropout and
+sharp-image compositing from Libraries.dev img-fx's pixels-organic preset and
+src/engine/reveal.ts (paintPixelatedDropLayer) at the same revision.
+https://github.com/Jakubantalik/Libraries.dev/tree/main/packages/img-fx
+The renderer is SwiftUI Canvas; the TypeScript/WebGL runtime isn't bundled.
+License: ImageFX.txt.
+
+DiscoveryFlipFace adapts MotionLibrary/Card/FlipCard.swift's animatable face
+rotation and 90-degree visibility switch. The paper's subtractive mask follows
+MotionLibrary/Card/ScratchCard.swift's destination-out compositing pattern,
+extended here into four folding flaps with a ragged, touch-centred radial tear.
+https://github.com/BigTsung/SwiftUI-Motion-Library
+Source revision: 541f258939b7e0b69c4225174c98b42931150317.
+License: MotionLibrary.txt.
+
+Avatars: 48 original animal PNGs supplied by the user in master_animal_avatars.zip.
+Imported without visual modification. The shuffled manifest fixes per-candidate
+assignments across relaunches. reference/moose-original.png is a separate source
+reference and is not part of the 48 suggestion avatars.
+
+Reflection videos: user-supplied Tristan.MOV, Jiv.MOV, Jiv2.MOV, Juan.MOV, Matt.MOV.
+The root originals are retained. Bundled copies use H.264/AAC and omit source
+metadata. Account IDs follow the filenames provided by the user.

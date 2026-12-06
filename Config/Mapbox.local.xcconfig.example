@@ -1,0 +1,2 @@
+// Copy to Mapbox.local.xcconfig and set your public token.
+MAPBOX_ACCESS_TOKEN = pk.your_public_token

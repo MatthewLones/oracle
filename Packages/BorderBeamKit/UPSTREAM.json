@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/Jakubantalik/Libraries.dev",
+  "revision": "a1b5bde2fb00fcecc4143f0f1d516f3bb5e5759a",
+  "path": "packages/border-beam/ports/ios/BorderBeamKit",
+  "license": "MIT",
+  "modifications": "None. Forest tint and motion lifecycle are applied by the app's DiscoveryBeam wrapper."
+}

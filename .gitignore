@@ -1,0 +1,51 @@
+.DS_Store
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xcresult
+.swiftpm/
+__pycache__/
+
+# Local build products and signing credentials
+.build/
+*.xcarchive/
+*.ipa
+*.dSYM/
+*.mobileprovision
+*.p12
+*.p8
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+
+# Personal recordings and original archives stay local
+*.[mM][oO][vV]
+*.[mM][pP]4
+*.[mM]4[aA]
+*.[mM][pP]3
+*.[wW][aA][vV]
+*.[zZ][iI][pP]
+/*.[jJ][pP][gG]
+/*.[jJ][pP][eE][gG]
+/*.[pP][nN][gG]
+/*.[hH][eE][iI][cC]
+
+# Account photos, playback copies and reference screenshots stay local
+/MyApp/Resources/Media/Accounts/**/*
+!/MyApp/Resources/Media/Accounts/**/
+!/MyApp/Resources/Media/Accounts/**/.gitkeep
+/MyApp/Resources/ref-images/*
+!/MyApp/Resources/ref-images/.gitkeep
+
+# Local Mapbox configuration and integration work
+/Config/*.local.xcconfig
+/work/
+/TribeBookKitV2/Assets/sample_portrait.jpg
+
+# Supplied visual references and offline preview captures stay local
+/TribeBookKitV2/Reference/
+/TribeBookKitV2/Assets/preview_*
+/TribeBookKitV2/Assets/motion_preview.gif

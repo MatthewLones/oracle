@@ -1,0 +1,15 @@
+{
+  "Accounts/evan/avatar.jpg": {"reference":"IMG_4825","rect":[920,220,185,185]},
+  "Accounts/matt/avatar.jpg": {"reference":"IMG_4823","rect":[48,607,160,160]},
+  "Accounts/parisa/avatar.jpg": {"reference":"IMG_4822","rect":[48,1533,127,127]},
+  "Accounts/veri/avatar.jpg": {"reference":"IMG_4822","rect":[48,1724,127,127]},
+  "Accounts/evan/Photos/01-desk.jpg": {"reference":"IMG_4825","rect":[49,1798,249,275]},
+  "Accounts/evan/Photos/02-selfie.jpg": {"reference":"IMG_4825","rect":[307,1798,250,275]},
+  "Accounts/evan/Photos/03-closeup.jpg": {"reference":"IMG_4825","rect":[563,1798,250,275]},
+  "Accounts/evan/Photos/04-seated.jpg": {"reference":"IMG_4825","rect":[820,1798,250,275]},
+  "Accounts/evan/Photos/05-helmet.jpg": {"reference":"IMG_4821","rect":[51,1140,708,950]},
+  "Accounts/evan/Photos/06-hike.jpg": {"reference":"IMG_4825","rect":[49,1358,249,275]},
+  "Accounts/matt/Photos/01-circuit.jpg": {"reference":"IMG_4830","rect":[0,298,1170,1560]},
+  "Accounts/matt/Photos/02-cafe.jpg": {"reference":"IMG_4827","rect":[853,838,317,554]}
+}
+

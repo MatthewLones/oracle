@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>MBXAccessToken</key>
+    <string>$(MAPBOX_ACCESS_TOKEN)</string>
+    <key>CFBundleDisplayName</key><string>Tribe</string>
+    <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleVersion</key><string>2</string>
+    <key>LSRequiresIPhoneOS</key><true/>
+    <key>UIAppFonts</key>
+    <array><string>EditorialToday-SemiBold.ttf</string></array>
+    <key>NSCameraUsageDescription</key>
+    <string>Take photos and record videos for your journal and messages.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Record Oracle queries, voice messages, journal notes, and sound for videos.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Turn your spoken Oracle queries and voice messages into editable text when you allow speech recognition.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Show your chosen location on the map while you use Tribe. You can use a manual location instead.</string>
+    <key>NSContactsUsageDescription</key>
+    <string>Find friends you choose to invite to Tribe. Nothing is sent without you sharing it.</string>
+    <key>UILaunchScreen</key><dict/>
+    <key>UIApplicationSceneManifest</key>
+    <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+    <key>UISupportedInterfaceOrientations</key>
+    <array><string>UIInterfaceOrientationPortrait</string></array>
+    <key>CFBundleURLTypes</key>
+    <array><dict>
+        <key>CFBundleURLName</key><string>Journal Profile</string>
+        <key>CFBundleURLSchemes</key><array><string>journal</string></array>
+    </dict></array>
+</dict>
+</plist>
+
